@@ -76,7 +76,7 @@ done
 
 gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
   --member "serviceAccount:${BUILD_SERVICE_ACCOUNT_EMAIL}" \
-  --role roles/run.developer >/dev/null
+  --role roles/run.admin >/dev/null
 gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
   --member "serviceAccount:${BUILD_SERVICE_ACCOUNT_EMAIL}" \
   --role roles/logging.logWriter >/dev/null
