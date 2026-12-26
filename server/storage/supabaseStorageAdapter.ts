@@ -39,6 +39,10 @@ function authHeaders({ serviceRoleKey }: SupabaseStorageConfig): Record<string, 
   };
 }
 
+async function drainResponseBody(response: Response): Promise<void> {
+  await response.arrayBuffer().catch(() => undefined);
+}
+
 async function errorMessage(response: Response, fallback: string): Promise<string> {
   try {
     const body = (await response.json()) as { message?: unknown; error?: unknown };
@@ -76,6 +80,7 @@ export const supabaseStorageAdapter: StorageAdapter = {
     if (!response.ok) {
       throw new Error(`Supabase Storage upload failed (${response.status}): ${await errorMessage(response, response.statusText)}`);
     }
+    await drainResponseBody(response);
   },
 
   async read(key, range) {
@@ -83,7 +88,10 @@ export const supabaseStorageAdapter: StorageAdapter = {
     const headers: Record<string, string> = authHeaders(cfg);
     if (range) headers.Range = `bytes=${range.start}-${range.end}`;
     const response = await fetch(objectUrl(cfg, key, true), { headers });
-    if (response.status === 404) return null;
+    if (response.status === 404) {
+      await drainResponseBody(response);
+      return null;
+    }
     if (!response.ok || !response.body) {
       throw new Error(`Supabase Storage download failed (${response.status}): ${await errorMessage(response, response.statusText)}`);
     }
@@ -103,5 +111,6 @@ export const supabaseStorageAdapter: StorageAdapter = {
     if (!response.ok && response.status !== 404) {
       throw new Error(`Supabase Storage delete failed (${response.status}): ${await errorMessage(response, response.statusText)}`);
     }
+    await drainResponseBody(response);
   },
 };
