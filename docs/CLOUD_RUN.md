@@ -16,6 +16,10 @@ Gigboy remains a portable Docker application. Cloud Run only runs the existing c
 
 The maximum instance count is intentionally **1**. Gigboy's setlist now-playing rooms are in-process (`server/routes/setlistSessions.ts`) and are not shared across replicas. One instance is enough for a family deployment and avoids introducing Redis, a queue or another synchronization service. Cloud Run scale-to-zero remains enabled.
 
+Even with one maximum instance, old and new revisions can overlap briefly during deployment. Because those rooms are revision-local, do not deploy during an active collaborative setlist session; participants may need to refresh or rejoin after deployment. Making sessions survive revision overlap would require shared synchronization infrastructure that is deliberately out of scope for this family deployment.
+
+Cloud Run's HTTP/1 request limit is 32 MiB, while Gigboy accepts recording files up to 50 MiB. Large recording imports can therefore be rejected by Cloud Run before the application sees them. Small recordings and normal PDF/image uploads are unaffected. Preserving very large recording imports requires a future direct-to-Supabase or end-to-end HTTP/2 upload design, not just deployment configuration.
+
 ## Required Google resources
 
 Use an isolated family GCP project. Do not reuse business application projects.
@@ -83,7 +87,9 @@ Use Google Cloud's native GitHub integration rather than a custom GitHub Actions
 
 5. In GitHub branch protection, require the relevant CI checks before merge and restrict direct pushes to `main`. Only reviewed merges should trigger production deployment.
 
-The build steps are: Docker build, push to Artifact Registry, deploy a new Cloud Run revision. Migrations run inside the container before the server accepts traffic. The migration advisory lock prevents concurrent startup migrations during rolling deployment. If the container build or deployment fails, Cloud Build fails and the previous healthy Cloud Run revision continues serving.
+The build steps are: Docker build, push to Artifact Registry, deploy a new Cloud Run revision, then move traffic to the latest revision. Migrations run inside the container before the server accepts traffic. The migration advisory lock prevents concurrent startup migrations during rolling deployment. If the container build or deployment fails, Cloud Build fails and the previous healthy Cloud Run revision continues serving.
+
+Cloud Build does not natively serialize all trigger invocations. For this solo-family workflow, avoid merging several production changes in quick succession; if overlapping builds ever finish out of order, redeploy the latest production commit rather than adding deployment-locking infrastructure.
 
 No preview environment is created for each pull request. The existing GitHub Actions CI test suites remain the PR gate.
 
