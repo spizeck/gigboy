@@ -47,6 +47,16 @@ describe('supabase storage adapter', () => {
     );
   });
 
+  it('reads metadata through the object info endpoint without downloading content', async () => {
+    fetchMock.mockResolvedValue(response(JSON.stringify({ size: 10, content_type: 'audio/wav' })));
+    await expect(storage.stat('b1/take.wav')).resolves.toEqual({ contentType: 'audio/wav', sizeBytes: 10 });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://project.supabase.co/storage/v1/object/info/family-attachments/b1/take.wav',
+      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer service-key' }) }),
+    );
+  });
+
   it('reads whole files through the authenticated object endpoint', async () => {
     fetchMock.mockResolvedValue(response('0123456789', { headers: { 'content-length': '10', 'content-type': 'audio/wav' } }));
     const file = await storage.read('b1/take.wav');

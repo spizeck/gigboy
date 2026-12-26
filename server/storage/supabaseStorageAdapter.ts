@@ -27,9 +27,16 @@ function encodeKey(key: string): string {
   return parts.map(encodeURIComponent).join('/');
 }
 
-function objectUrl({ baseUrl, bucket }: SupabaseStorageConfig, key: string, authenticated = false): string {
-  const objectPath = `${encodeURIComponent(bucket)}/${encodeKey(key)}`;
-  return `${baseUrl}/storage/v1/object/${authenticated ? 'authenticated/' : ''}${objectPath}`;
+function objectPath({ bucket }: SupabaseStorageConfig, key: string): string {
+  return `${encodeURIComponent(bucket)}/${encodeKey(key)}`;
+}
+
+function objectUrl(cfg: SupabaseStorageConfig, key: string, authenticated = false): string {
+  return `${cfg.baseUrl}/storage/v1/object/${authenticated ? 'authenticated/' : ''}${objectPath(cfg, key)}`;
+}
+
+function objectInfoUrl(cfg: SupabaseStorageConfig, key: string): string {
+  return `${cfg.baseUrl}/storage/v1/object/info/${objectPath(cfg, key)}`;
 }
 
 function authHeaders({ serviceRoleKey }: SupabaseStorageConfig): Record<string, string> {
@@ -81,6 +88,26 @@ export const supabaseStorageAdapter: StorageAdapter = {
       throw new Error(`Supabase Storage upload failed (${response.status}): ${await errorMessage(response, response.statusText)}`);
     }
     await drainResponseBody(response);
+  },
+
+  async stat(key) {
+    const cfg = config();
+    const response = await fetch(objectInfoUrl(cfg, key), { headers: authHeaders(cfg) });
+    if (response.status === 404) {
+      await drainResponseBody(response);
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error(`Supabase Storage info failed (${response.status}): ${await errorMessage(response, response.statusText)}`);
+    }
+    const body = (await response.json()) as { size?: unknown; content_type?: unknown; metadata?: { size?: unknown; mimetype?: unknown } };
+    const size = typeof body.size === 'number' ? body.size : typeof body.metadata?.size === 'number' ? body.metadata.size : 0;
+    const contentType = typeof body.content_type === 'string'
+      ? body.content_type
+      : typeof body.metadata?.mimetype === 'string'
+        ? body.metadata.mimetype
+        : 'application/octet-stream';
+    return { contentType, sizeBytes: size };
   },
 
   async read(key, range) {

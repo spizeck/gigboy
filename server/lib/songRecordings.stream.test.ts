@@ -9,6 +9,9 @@ const CONTENT = Buffer.from('0123456789abcdefghijABCDEFGHIJ'); // 30 bytes
 const adapter = {
   async save() {},
   async delete() {},
+  async stat() {
+    return { contentType: 'audio/webm', sizeBytes: CONTENT.length };
+  },
   async read(_key: string, range?: { start: number; end: number }) {
     const slice = range ? CONTENT.subarray(range.start, range.end + 1) : CONTENT;
     return {

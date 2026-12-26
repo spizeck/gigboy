@@ -42,6 +42,18 @@ export const localStorageAdapter: StorageAdapter = {
     await fsp.writeFile(filePath, data);
   },
 
+  async stat(key) {
+    const filePath = resolveKeyPath(key);
+    try {
+      const stats = await fsp.stat(filePath);
+      if (!stats.isFile()) return null;
+      return { contentType: guessContentType(key), sizeBytes: stats.size };
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw err;
+    }
+  },
+
   async read(key, range) {
     const filePath = resolveKeyPath(key);
     // Opened before anything is promised: a file deleted from here on can still be read to the end.

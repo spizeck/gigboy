@@ -1,10 +1,10 @@
 /**
- * Backend-agnostic file storage interface for song attachments. `localStorageAdapter.ts`
- * is the only implementation for Phase 4 (a Docker named volume); a future S3-compatible
- * adapter can implement the same interface as a drop-in replacement.
+ * Backend-agnostic file storage interface for song attachments. Local filesystem and
+ * Supabase Storage implementations are selected through `server/storage/index.ts`.
  */
 export interface StorageAdapter {
   save(key: string, data: Buffer, contentType: string): Promise<void>;
+  stat(key: string): Promise<{ contentType: string; sizeBytes: number } | null>;
   /**
    * Reads a stored object. Pass `range` (inclusive byte offsets) to stream only that
    * slice — used to answer HTTP Range requests so `<audio>`/`<video>` playback can seek
