@@ -46,6 +46,18 @@ steps:
       - --set-secrets
       - DATABASE_URL=gigboy-database-url:latest,SESSION_SECRET=gigboy-session-secret:latest,SUPABASE_SERVICE_ROLE_KEY=gigboy-supabase-service-role-key:latest,ADMIN_PASSWORD=gigboy-admin-password:latest
 
+  # A manual rollback can pin traffic to a named revision; without this, Cloud Run preserves
+  # that routing pattern on later deployments. Send production traffic back to the new latest revision.
+  - name: gcr.io/cloud-builders/gcloud
+    args:
+      - run
+      - services
+      - update-traffic
+      - ${_SERVICE_NAME}
+      - --region
+      - ${_REGION}
+      - --to-latest
+
 images:
   - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE_NAME}:$BUILD_ID
 
