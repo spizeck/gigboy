@@ -76,8 +76,19 @@ done
 
 gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
   --member "serviceAccount:${BUILD_SERVICE_ACCOUNT_EMAIL}" \
-  --role roles/run.admin >/dev/null
+  --role roles/run.developer >/dev/null
 gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
+  --member "serviceAccount:${BUILD_SERVICE_ACCOUNT_EMAIL}" \
+  --role roles/logging.logWriter >/dev/null
+# Cloud Build places locally submitted source in the project's Cloud Build bucket. In this
+# isolated family project, project-scoped object read access is the straightforward permission;
+# artifact writes are scoped to the dedicated repository below.
+gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
+  --member "serviceAccount:${BUILD_SERVICE_ACCOUNT_EMAIL}" \
+  --role roles/storage.objectViewer >/dev/null
+gcloud artifacts repositories add-iam-policy-binding "$ARTIFACT_REPOSITORY" \
+  --project "$GCP_PROJECT_ID" \
+  --location "$REGION" \
   --member "serviceAccount:${BUILD_SERVICE_ACCOUNT_EMAIL}" \
   --role roles/artifactregistry.writer >/dev/null
 gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SERVICE_ACCOUNT_EMAIL" \
