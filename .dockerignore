@@ -3,6 +3,7 @@
 .env.*
 *.local
 data
+backups
 .pgdata
 .attachments
 .git
