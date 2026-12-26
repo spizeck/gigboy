@@ -9,6 +9,7 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { requireSameOriginWrites } from './middleware/sameOrigin.js';
 import { resolveOrigin } from './lib/http.js';
 import { serveBuiltApp } from './lib/staticFiles.js';
+import { validateStorageConfig } from './storage/index.js';
 import { getPublicPressKitData } from './routes/publicPressKits.js';
 import { renderPressKitOgHtml } from './lib/pressKitOg.js';
 import { authPasswordRateLimit, authRateLimit } from './middleware/rateLimit.js';
@@ -54,9 +55,7 @@ if (!process.env.DATABASE_URL) {
 if (!process.env.SESSION_SECRET) {
   throw new Error('SESSION_SECRET environment variable is required.');
 }
-if (!process.env.ATTACHMENTS_DIR) {
-  throw new Error('ATTACHMENTS_DIR environment variable is required.');
-}
+validateStorageConfig();
 if (Boolean(process.env.ADMIN_EMAIL) !== Boolean(process.env.ADMIN_PASSWORD)) {
   throw new Error('ADMIN_EMAIL and ADMIN_PASSWORD must both be set, or both left unset.');
 }

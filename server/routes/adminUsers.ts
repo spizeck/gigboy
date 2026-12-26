@@ -5,7 +5,7 @@ import { bands, users } from '../db/schema.js';
 import { requireAuth } from '../middleware/session.js';
 import { requireAdmin } from '../middleware/requireAdmin.js';
 import { getBandStorageKeys, getBandStorageUsageBytes, resolveStorageQuotaBytes } from '../lib/storageQuota.js';
-import { localStorageAdapter } from '../storage/localStorageAdapter.js';
+import { storageAdapter } from '../storage/index.js';
 
 /** Admin-only user management (listing + storage quota assignment), mounted at /api/admin/users. */
 export const adminUsersRouter = Router();
@@ -151,7 +151,7 @@ adminUsersRouter.delete('/:id', async (req, res) => {
     const keysByBand = await Promise.all(ownedBandRows.map((band) => getBandStorageKeys(band.id)));
     const allKeys = keysByBand.flat();
 
-    await Promise.all(allKeys.map((key) => localStorageAdapter.delete(key)));
+    await Promise.all(allKeys.map((key) => storageAdapter.delete(key)));
 
     await db.delete(users).where(eq(users.id, req.params.id));
 

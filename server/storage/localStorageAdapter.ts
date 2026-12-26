@@ -2,19 +2,22 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { StorageAdapter } from './StorageAdapter.js';
 
-const attachmentsDir = process.env.ATTACHMENTS_DIR;
-if (!attachmentsDir) {
-  throw new Error('ATTACHMENTS_DIR environment variable is required.');
+function attachmentsRoot(): { root: string; rootWithSep: string } {
+  const attachmentsDir = process.env.ATTACHMENTS_DIR;
+  if (!attachmentsDir) {
+    throw new Error('ATTACHMENTS_DIR environment variable is required when STORAGE_PROVIDER=local.');
+  }
+  const root = path.resolve(attachmentsDir);
+  return { root, rootWithSep: root.endsWith(path.sep) ? root : root + path.sep };
 }
-const ROOT = path.resolve(attachmentsDir);
-const ROOT_WITH_SEP = ROOT.endsWith(path.sep) ? ROOT : ROOT + path.sep;
 
 /** Resolves a storage key to an absolute path, rejecting any attempt to escape ROOT. */
 function resolveKeyPath(key: string): string {
-  const resolved = path.resolve(ROOT, key);
+  const { root, rootWithSep } = attachmentsRoot();
+  const resolved = path.resolve(root, key);
   // A key always names a file below ROOT, never ROOT itself. The key is left out of the error so
   // a crafted one can't write lines into the server log.
-  if (!resolved.startsWith(ROOT_WITH_SEP)) {
+  if (!resolved.startsWith(rootWithSep)) {
     throw new Error('Invalid storage key');
   }
   return resolved;

@@ -141,6 +141,11 @@ bind-mounted host folders next to your `docker-compose.yml`, not named Docker vo
 survive `docker compose down` and container restarts/rebuilds; they're only removed if you
 delete the `data/` folder yourself.
 
+The Docker Compose default is `STORAGE_PROVIDER=local`, which uses `./data/attachments`. That
+local backend remains the portable self-hosting path. The optional Supabase object-storage backend
+is intended for the managed Cloud Run deployment and is documented in
+[docs/SUPABASE.md](docs/SUPABASE.md); it is not required for self-hosting.
+
 Note: Postgres runs as the `PUID`/`PGID` set in `.env` (defaults to `999:999`, the built-in
 `postgres` user), and `./data/postgres` needs to be owned by that same UID/GID on the host —
 Compose creates the folder on first run, but as `root`, so Postgres will fail to start with a
@@ -160,6 +165,9 @@ The app itself starts as root only long enough to give `/data/attachments` to th
 files saved by older versions, which ran as root, are handed over on the first start.
 
 ## Backing up
+
+This section applies to the Docker Compose/local-storage deployment. Managed Supabase backup
+and restore are covered in [docs/SUPABASE.md](docs/SUPABASE.md).
 
 Back up both folders — the database and the attachment files are separate stores. The
 bundled script does both in one go (run it from the folder that holds `docker-compose.yml`):

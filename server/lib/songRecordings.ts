@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import multer from 'multer';
 import type { songRecordings } from '../db/schema.js';
-import type { localStorageAdapter } from '../storage/localStorageAdapter.js';
+import type { StorageAdapter } from '../storage/StorageAdapter.js';
 import { sendStream } from './sendFile.js';
 import { UPLOAD_FORM_LIMITS } from './uploadLimits.js';
 import { removeNullish } from './serialize.js';
@@ -117,7 +117,7 @@ function parseByteRange(header: string | undefined, size: number): { start: numb
 export async function streamSongRecording(
   req: Request,
   res: Response,
-  storageAdapter: typeof localStorageAdapter,
+  storageAdapter: StorageAdapter,
   row: SongRecordingRow,
 ): Promise<void> {
   const head = await storageAdapter.read(row.storageKey);

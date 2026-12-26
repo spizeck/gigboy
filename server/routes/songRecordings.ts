@@ -5,7 +5,7 @@ import { db } from '../db/client.js';
 import { recordingComments, songRecordings, users } from '../db/schema.js';
 import { requireAuth } from '../middleware/session.js';
 import { requireBandMember } from '../middleware/bandAccess.js';
-import { localStorageAdapter } from '../storage/localStorageAdapter.js';
+import { storageAdapter } from '../storage/index.js';
 import {
   extensionForAudioMimeType,
   recordingUpload,
@@ -129,7 +129,7 @@ function buildRecordingsRouter(
         const id = crypto.randomUUID();
         const ext = extensionForAudioMimeType(file.mimetype);
         const storageKey = `${scope.song.id}/recordings/${id}.${ext}`;
-        await localStorageAdapter.save(storageKey, file.buffer, file.mimetype);
+        await storageAdapter.save(storageKey, file.buffer, file.mimetype);
 
         const [row] = await db
           .insert(songRecordings)
@@ -195,7 +195,7 @@ function buildRecordingsRouter(
         return;
       }
       await db.delete(songRecordings).where(eq(songRecordings.id, req.params.id));
-      await localStorageAdapter.delete(recording.storageKey);
+      await storageAdapter.delete(recording.storageKey);
       res.json({});
     } catch (err) {
       console.error('Failed to delete song recording:', err);
@@ -209,7 +209,7 @@ function buildRecordingsRouter(
       if (!scope) return;
       const recording = await loadRecording(req, res, scope.song.id);
       if (!recording) return;
-      await streamSongRecording(req, res, localStorageAdapter, recording);
+      await streamSongRecording(req, res, storageAdapter, recording);
     } catch (err) {
       console.error('Failed to download song recording:', err);
       res.status(500).json({ error: 'Something went wrong. Please try again.' });

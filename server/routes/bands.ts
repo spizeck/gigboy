@@ -4,7 +4,7 @@ import { db } from '../db/client.js';
 import { bandInvites, bandMembers, bands } from '../db/schema.js';
 import { requireAuth } from '../middleware/session.js';
 import { getBandStorageKeys } from '../lib/storageQuota.js';
-import { localStorageAdapter } from '../storage/localStorageAdapter.js';
+import { storageAdapter } from '../storage/index.js';
 import { requireBandEditor, requireBandMember } from '../middleware/bandAccess.js';
 import { toBandApi } from '../lib/band.js';
 import { canInviteWithSignup, inviterStillInBand } from '../lib/bandSignup.js';
@@ -101,7 +101,7 @@ bandsRouter.delete('/:id', async (req, res) => {
     // The files behind them have to be found before that, and deleted separately.
     const keys = await getBandStorageKeys(req.params.id);
     await db.delete(bands).where(eq(bands.id, req.params.id));
-    const results = await Promise.allSettled(keys.map((key) => localStorageAdapter.delete(key)));
+    const results = await Promise.allSettled(keys.map((key) => storageAdapter.delete(key)));
     const failed = results.filter((result) => result.status === 'rejected').length;
     if (failed > 0) console.error(`Failed to delete ${failed} of a deleted band's ${keys.length} files.`);
     res.json({});

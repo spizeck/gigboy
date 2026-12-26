@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { bandLogos, bandRiders, bands, pressKitImages, pressKitShares, pressKits } from '../db/schema.js';
-import { localStorageAdapter } from '../storage/localStorageAdapter.js';
+import { storageAdapter } from '../storage/index.js';
 import { streamPressKitImageFile, thumbMimeTypeForStorageKey } from '../lib/pressKitImages.js';
 import { streamBandLogoFile } from '../lib/bandLogos.js';
 
@@ -52,7 +52,7 @@ publicAssetsRouter.get('/press-kits/:token/images/:id/download', async (req, res
       res.status(404).json({ error: 'Not found.' });
       return;
     }
-    await streamPressKitImageFile(res, localStorageAdapter, image.storageKey, image.mimeType);
+    await streamPressKitImageFile(res, storageAdapter, image.storageKey, image.mimeType);
   } catch (err) {
     console.error('Failed to serve public press kit image:', err);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
@@ -66,7 +66,7 @@ publicAssetsRouter.get('/press-kits/:token/images/:id/thumb', async (req, res) =
       res.status(404).json({ error: 'Not found.' });
       return;
     }
-    await streamPressKitImageFile(res, localStorageAdapter, image.thumbStorageKey, thumbMimeTypeForStorageKey(image.thumbStorageKey));
+    await streamPressKitImageFile(res, storageAdapter, image.thumbStorageKey, thumbMimeTypeForStorageKey(image.thumbStorageKey));
   } catch (err) {
     console.error('Failed to serve public press kit image thumbnail:', err);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
@@ -112,7 +112,7 @@ publicAssetsRouter.get('/bands/:bandId/logo', async (req, res) => {
       res.status(404).json({ error: 'Not found.' });
       return;
     }
-    await streamBandLogoFile(res, localStorageAdapter, logoRows[0].storageKey, logoRows[0].mimeType);
+    await streamBandLogoFile(res, storageAdapter, logoRows[0].storageKey, logoRows[0].mimeType);
   } catch (err) {
     console.error('Failed to serve public band logo:', err);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
