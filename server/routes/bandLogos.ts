@@ -5,7 +5,7 @@ import { db } from '../db/client.js';
 import { bandLogos, bands } from '../db/schema.js';
 import { requireAuth } from '../middleware/session.js';
 import { requireBandEditor, requireBandMember } from '../middleware/bandAccess.js';
-import { localStorageAdapter } from '../storage/localStorageAdapter.js';
+import { storageAdapter } from '../storage/index.js';
 import {
   BAND_LOGO_ACCEPTED_MIME_TYPES,
   BAND_LOGO_THUMB_MIME_TYPE,
@@ -121,8 +121,8 @@ bandLogosRouter.post(
       const ext = extensionForImageMimeType(file.mimetype);
       const storageKey = `${bandId}/logos/${id}.${ext}`;
       const thumbStorageKey = `${bandId}/logos/${id}-thumb.webp`;
-      await localStorageAdapter.save(storageKey, file.buffer, file.mimetype);
-      await localStorageAdapter.save(thumbStorageKey, thumbBuffer, BAND_LOGO_THUMB_MIME_TYPE);
+      await storageAdapter.save(storageKey, file.buffer, file.mimetype);
+      await storageAdapter.save(thumbStorageKey, thumbBuffer, BAND_LOGO_THUMB_MIME_TYPE);
 
       const [row] = await db
         .insert(bandLogos)
@@ -160,8 +160,8 @@ bandLogosRouter.delete('/:id', requireBandEditor, async (req, res) => {
     }
 
     await db.delete(bandLogos).where(eq(bandLogos.id, logo.id));
-    await localStorageAdapter.delete(logo.storageKey);
-    await localStorageAdapter.delete(logo.thumbStorageKey);
+    await storageAdapter.delete(logo.storageKey);
+    await storageAdapter.delete(logo.thumbStorageKey);
     res.json({});
   } catch (err) {
     console.error('Failed to delete band logo:', err);
@@ -173,7 +173,7 @@ bandLogosRouter.get('/:id/download', async (req, res) => {
   try {
     const logo = await loadLogo(req, res);
     if (!logo) return;
-    await streamBandLogoFile(res, localStorageAdapter, logo.storageKey, logo.mimeType);
+    await streamBandLogoFile(res, storageAdapter, logo.storageKey, logo.mimeType);
   } catch (err) {
     console.error('Failed to download band logo:', err);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
@@ -184,7 +184,7 @@ bandLogosRouter.get('/:id/thumb', async (req, res) => {
   try {
     const logo = await loadLogo(req, res);
     if (!logo) return;
-    await streamBandLogoFile(res, localStorageAdapter, logo.thumbStorageKey, BAND_LOGO_THUMB_MIME_TYPE);
+    await streamBandLogoFile(res, storageAdapter, logo.thumbStorageKey, BAND_LOGO_THUMB_MIME_TYPE);
   } catch (err) {
     console.error('Failed to download band logo thumbnail:', err);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });

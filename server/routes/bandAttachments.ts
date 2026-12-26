@@ -5,7 +5,7 @@ import { db } from '../db/client.js';
 import { attachments, songs, users } from '../db/schema.js';
 import { requireAuth } from '../middleware/session.js';
 import { requireBandEditor, requireBandMember } from '../middleware/bandAccess.js';
-import { localStorageAdapter } from '../storage/localStorageAdapter.js';
+import { storageAdapter } from '../storage/index.js';
 import {
   ATTACHMENT_ACCEPTED_MIME_TYPE,
   attachmentToApi,
@@ -127,7 +127,7 @@ bandAttachmentsRouter.post(
 
       const id = crypto.randomUUID();
       const storageKey = `${song.id}/${id}.pdf`;
-      await localStorageAdapter.save(storageKey, file.buffer, file.mimetype);
+      await storageAdapter.save(storageKey, file.buffer, file.mimetype);
 
       const [row] = await db
         .insert(attachments)
@@ -208,7 +208,7 @@ bandAttachmentsRouter.get('/:id/download', async (req, res) => {
     if (!song) return;
     const attachment = await loadAttachment(req, res, song.id);
     if (!attachment) return;
-    await streamAttachment(res, localStorageAdapter, attachment);
+    await streamAttachment(res, storageAdapter, attachment);
   } catch (err) {
     console.error('Failed to download band attachment:', err);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });

@@ -14,7 +14,7 @@ import {
   trashItems,
   users,
 } from '../db/schema.js';
-import { localStorageAdapter } from '../storage/localStorageAdapter.js';
+import { storageAdapter } from '../storage/index.js';
 import { sanitizeSetlistBreaks } from './setlistBreaks.js';
 import { isUniqueViolation } from './pgErrors.js';
 import { httpUrlOrNull } from './safeUrl.js';
@@ -91,7 +91,7 @@ export function trashStorageKeys(row: Pick<TrashRow, 'itemType' | 'payload'>): s
 
 /** Permanently deletes one trash row, along with the files it kept. */
 export async function permanentlyDeleteTrashRow(row: TrashRow): Promise<void> {
-  await Promise.all(trashStorageKeys(row).map((key) => localStorageAdapter.delete(key)));
+  await Promise.all(trashStorageKeys(row).map((key) => storageAdapter.delete(key)));
   await db.delete(trashItems).where(eq(trashItems.id, row.id));
 }
 

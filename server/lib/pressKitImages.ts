@@ -1,7 +1,7 @@
 import type { Response } from 'express';
 import multer from 'multer';
 import type { pressKitImages } from '../db/schema.js';
-import type { localStorageAdapter } from '../storage/localStorageAdapter.js';
+import type { StorageAdapter } from '../storage/StorageAdapter.js';
 import { sendStream } from './sendFile.js';
 import { UPLOAD_FORM_LIMITS } from './uploadLimits.js';
 import { removeNullish } from './serialize.js';
@@ -79,7 +79,7 @@ export function pressKitImageToApi(row: PressKitImageRow, urlBase: string) {
 /** Streams a stored press-kit image (full or thumb) to the response, or 404s. */
 export async function streamPressKitImageFile(
   res: Response,
-  storageAdapter: typeof localStorageAdapter,
+  storageAdapter: StorageAdapter,
   storageKey: string,
   mimeType: string,
 ): Promise<void> {

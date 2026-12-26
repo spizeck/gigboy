@@ -5,7 +5,7 @@ import { db } from '../db/client.js';
 import { pressKitImages, pressKits } from '../db/schema.js';
 import { requireAuth } from '../middleware/session.js';
 import { requireBandEditor, requireBandMember } from '../middleware/bandAccess.js';
-import { localStorageAdapter } from '../storage/localStorageAdapter.js';
+import { storageAdapter } from '../storage/index.js';
 import {
   extensionForImageMimeType,
   PRESS_KIT_IMAGE_ACCEPTED_MIME_TYPES,
@@ -131,8 +131,8 @@ bandPressKitImagesRouter.post(
       const ext = extensionForImageMimeType(file.mimetype);
       const storageKey = `${bandId}/press-kit/${id}.${ext}`;
       const thumbStorageKey = `${bandId}/press-kit/${id}-thumb.${extensionForImageMimeType(thumb.mimetype)}`;
-      await localStorageAdapter.save(storageKey, file.buffer, file.mimetype);
-      await localStorageAdapter.save(thumbStorageKey, thumb.buffer, thumb.mimetype);
+      await storageAdapter.save(storageKey, file.buffer, file.mimetype);
+      await storageAdapter.save(thumbStorageKey, thumb.buffer, thumb.mimetype);
 
       const title = uploadedFileName(file.originalname) || 'image';
       const [row] = await db
@@ -202,7 +202,7 @@ bandPressKitImagesRouter.get('/:id/download', async (req, res) => {
   try {
     const image = await loadImage(req, res);
     if (!image) return;
-    await streamPressKitImageFile(res, localStorageAdapter, image.storageKey, image.mimeType);
+    await streamPressKitImageFile(res, storageAdapter, image.storageKey, image.mimeType);
   } catch (err) {
     console.error('Failed to download press kit image:', err);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
@@ -213,7 +213,7 @@ bandPressKitImagesRouter.get('/:id/thumb', async (req, res) => {
   try {
     const image = await loadImage(req, res);
     if (!image) return;
-    await streamPressKitImageFile(res, localStorageAdapter, image.thumbStorageKey, thumbMimeTypeForStorageKey(image.thumbStorageKey));
+    await streamPressKitImageFile(res, storageAdapter, image.thumbStorageKey, thumbMimeTypeForStorageKey(image.thumbStorageKey));
   } catch (err) {
     console.error('Failed to download press kit image thumbnail:', err);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });

@@ -1,7 +1,7 @@
 import type { Response } from 'express';
 import multer from 'multer';
 import { attachments } from '../db/schema.js';
-import type { localStorageAdapter } from '../storage/localStorageAdapter.js';
+import type { StorageAdapter } from '../storage/StorageAdapter.js';
 import { sendStream } from './sendFile.js';
 import { UPLOAD_FORM_LIMITS } from './uploadLimits.js';
 
@@ -73,7 +73,7 @@ export function attachmentContentDisposition(name: string): string {
 /** Streams a resolved storage read result to the response with the right headers, or 404s. */
 export async function streamAttachment(
   res: Response,
-  storageAdapter: typeof localStorageAdapter,
+  storageAdapter: StorageAdapter,
   row: AttachmentRow,
 ): Promise<void> {
   const file = await storageAdapter.read(row.storageKey);

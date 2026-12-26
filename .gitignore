@@ -17,6 +17,7 @@ dist-server
 .pgdata
 .attachments
 /data
+backups
 config/firebase/*.json
 
 # Editor directories and files

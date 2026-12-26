@@ -15,7 +15,7 @@ import { toPublicUser } from '../lib/user.js';
 import { sanitizeUserPreferences } from '../lib/userPreferences.js';
 import { isUniqueViolation } from '../lib/pgErrors.js';
 import { getBandStorageKeys } from '../lib/storageQuota.js';
-import { localStorageAdapter } from '../storage/localStorageAdapter.js';
+import { storageAdapter } from '../storage/index.js';
 
 /**
  * Checks `currentPassword` from a request body against the signed-in user's password. Changing the
@@ -253,7 +253,7 @@ authRouter.delete('/me', requireAuth, async (req, res) => {
     // aren't, so remove those first, as the admin's delete-user does.
     const owned = await db.select({ id: bands.id }).from(bands).where(eq(bands.ownerId, req.userId!));
     const keys = (await Promise.all(owned.map((band) => getBandStorageKeys(band.id)))).flat();
-    await Promise.all(keys.map((key) => localStorageAdapter.delete(key)));
+    await Promise.all(keys.map((key) => storageAdapter.delete(key)));
 
     await db.delete(users).where(eq(users.id, req.userId!));
     clearSessionCookie(res);

@@ -251,11 +251,21 @@ Supported directives: `title` (or `t`), `subtitle` (or `st`), `artist`, `intro`,
 
 ## Deploying
 
-Deployment is Docker Compose only — see [SELFHOSTING.md](SELFHOSTING.md) for the full guide,
+The upstream-supported deployment is Docker Compose — see [SELFHOSTING.md](SELFHOSTING.md) for the full guide,
 including backups, updating, and the admin bootstrap/invite flow. There is no separate static
 build/hosting path: the `app` container serves the built frontend and the API from the same origin.
 A GitHub Actions workflow ([.github/workflows/docker-publish.yml](.github/workflows/docker-publish.yml))
 builds and publishes that image, so self-hosters pull instead of building on their own hardware.
+
+This fork also carries a small managed-cloud deployment path that preserves the same container and
+self-hosting portability:
+
+- [docs/CLOUD_RUN.md](docs/CLOUD_RUN.md) — Google Cloud Run, Cloud Build, secrets, rollback and costs
+- [docs/SUPABASE.md](docs/SUPABASE.md) — external PostgreSQL, private Supabase Storage and backups
+- [docs/UPSTREAM.md](docs/UPSTREAM.md) — reviewing and merging future upstream releases
+
+The default remains `STORAGE_PROVIDER=local` with Docker Compose. Supabase Storage is optional and
+server-side only.
 
 ## Project structure
 

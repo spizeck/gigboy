@@ -1,0 +1,65 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE_NAME}:$BUILD_ID
+      - .
+
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE_NAME}:$BUILD_ID
+
+  - name: gcr.io/cloud-builders/gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE_NAME}
+      - --image
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE_NAME}:$BUILD_ID
+      - --region
+      - ${_REGION}
+      - --platform
+      - managed
+      - --port
+      - '6168'
+      - --service-account
+      - ${_RUNTIME_SERVICE_ACCOUNT}@$PROJECT_ID.iam.gserviceaccount.com
+      - --no-invoker-iam-check
+      - --memory
+      - 512Mi
+      - --cpu
+      - '1'
+      - --concurrency
+      - '20'
+      - --timeout
+      - '3600'
+      - --min-instances
+      - '0'
+      - --max-instances
+      - '1'
+      - --labels
+      - app=gigboy,environment=family
+      - --update-env-vars
+      - STORAGE_PROVIDER=supabase,SUPABASE_URL=${_SUPABASE_URL},SUPABASE_STORAGE_BUCKET=${_SUPABASE_STORAGE_BUCKET},COOKIE_SECURE=true,TRUST_PROXY=1,PUBLIC_ORIGIN=${_PUBLIC_ORIGIN},DATABASE_POOL_MAX=4,ADMIN_EMAIL=${_ADMIN_EMAIL}
+      - --set-secrets
+      - DATABASE_URL=gigboy-database-url:latest,SESSION_SECRET=gigboy-session-secret:latest,SUPABASE_SERVICE_ROLE_KEY=gigboy-supabase-service-role-key:latest,ADMIN_PASSWORD=gigboy-admin-password:latest
+
+  # A manual rollback can pin traffic to a named revision; without this, Cloud Run preserves
+  # that routing pattern on later deployments. Send production traffic back to the new latest revision.
+  - name: gcr.io/cloud-builders/gcloud
+    args:
+      - run
+      - services
+      - update-traffic
+      - ${_SERVICE_NAME}
+      - --region
+      - ${_REGION}
+      - --to-latest
+
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE_NAME}:$BUILD_ID
+
+options:
+  logging: CLOUD_LOGGING_ONLY

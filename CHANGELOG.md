@@ -8,6 +8,22 @@ pre-1.0: minor bumps for features, patch bumps for fixes.
 
 ## [Unreleased]
 
+### Added
+- Optional server-side Supabase Storage backend behind the existing storage adapter interface,
+  while keeping local filesystem storage as the Docker Compose default.
+- Cloud Run/Cloud Build deployment configuration and concise Supabase, upstream-sync and managed
+  deployment documentation for the family fork.
+
+### Changed
+- Database migrations take a PostgreSQL advisory lock so overlapping container starts cannot race
+  them; connection pool sizing and timeouts are configurable.
+- The installed PWA may rotate to landscape as well as portrait, matching the app's wide-screen
+  chord-sheet layouts.
+
+### Security
+- New migrations lock current public-schema application tables away from Supabase's Data API by
+  enabling RLS without public policies and revoking `anon`/`authenticated` grants where present.
+
 ## [0.7.4] - 2026-12-26
 
 ### Added
