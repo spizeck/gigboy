@@ -9,7 +9,7 @@ Use a dedicated Supabase project for Gigboy. Do not share it with business appli
 Cloud Run is a persistent container runtime on an IPv4 network, so use the Supabase **shared pooler in session mode** (normally port `5432`) from the dashboard's Connect dialog:
 
 ```text
-postgresql://postgres:<url-encoded-database-password>@<pooler-host>:5432/postgres?sslmode=require
+postgresql://postgres.<project-ref>:<url-encoded-database-password>@<pooler-host>:5432/postgres?sslmode=require
 ```
 
 Session mode is appropriate because Gigboy is a long-running Node process and because migration locking uses a session-scoped PostgreSQL advisory lock. The Cloud Run configuration sets `DATABASE_POOL_MAX=4`; Gigboy is limited to one Cloud Run instance, so this stays well inside a small Supabase project's connection budget. `DATABASE_POOL_MAX`, `DATABASE_IDLE_TIMEOUT_MS` and `DATABASE_CONNECTION_TIMEOUT_MS` can be tuned without code changes.
@@ -54,7 +54,7 @@ Use Supabase's native automated backups/PITR according to the selected plan. For
 
 ```bash
 pg_dump --clean --if-exists --no-owner --no-privileges \
-  "postgresql://postgres:<password>@<pooler-host>:5432/postgres?sslmode=require" \
+  "postgresql://postgres.<project-ref>:<password>@<pooler-host>:5432/postgres?sslmode=require" \
   | gzip > gigboy-db.sql.gz
 ```
 
