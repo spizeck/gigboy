@@ -1,9 +1,6 @@
 name: Build and publish Docker image
 
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
   workflow_dispatch: {}
   # Called by release.yml after it creates a vX.Y.Z release.
   workflow_call:

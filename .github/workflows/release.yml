@@ -1,13 +1,10 @@
 name: Release
 
-# Publishes a GitHub release (and its vX.Y.Z tag) whenever main carries a
-# package.json version that has no release yet, then builds the versioned
-# Docker image. Releasing is just: bump the version, add its CHANGELOG
-# section, merge to main.
+# Publishes a GitHub release (and its vX.Y.Z tag) for the package.json version
+# when manually dispatched, then builds the versioned Docker image. Releasing is:
+# bump the version, add its CHANGELOG section, merge to main, then run this workflow.
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch: {}
 
 concurrency:

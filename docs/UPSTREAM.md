@@ -34,3 +34,7 @@ Never configure upstream pushes or upstream pull-request merges to deploy direct
 - Avoid broad formatting, dependency replacement and unrelated refactoring.
 - When fixing a general upstream bug, keep the change small enough to propose upstream later.
 - Preserve `STORAGE_PROVIDER=local` and Docker Compose behavior even when the hosted deployment uses Supabase.
+
+## GitHub publishing automation
+
+The inherited upstream workflows that publish artifacts or public demos are manual-only in this fork: **Build and publish Docker image**, **Release**, and **Deploy demo to GitHub Pages** run only when deliberately dispatched (or when the release workflow explicitly invokes the Docker image workflow). Reviewed merges to `main` run CI, but they do not automatically create GitHub releases, publish Docker images or deploy the public demo. Cloud Run production deployment remains a separate Google Cloud Build trigger.
