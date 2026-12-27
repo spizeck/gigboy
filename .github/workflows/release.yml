@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -69,11 +70,11 @@ jobs:
             --latest
           echo "created=true" >> "$GITHUB_OUTPUT"
 
-  # A tag created with GITHUB_TOKEN does not trigger other workflows, so the
-  # versioned image is built here instead of by docker-publish's tag trigger.
+  # Tags do not trigger the Docker workflow in this fork, so the versioned image
+  # is built here after a manually approved release.
   docker:
     needs: release
-    if: needs.release.outputs.created == 'true'
+    if: github.ref == 'refs/heads/main' && needs.release.outputs.created == 'true'
     permissions:
       contents: read
       packages: write
