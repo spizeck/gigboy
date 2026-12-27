@@ -1,9 +1,6 @@
 name: Build and publish Docker image
 
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
   workflow_dispatch: {}
   # Called by release.yml after it creates a vX.Y.Z release.
   workflow_call:
@@ -18,6 +15,7 @@ env:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
@@ -83,6 +81,7 @@ jobs:
           retention-days: 1
 
   merge:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     needs: build
     permissions:

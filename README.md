@@ -42,9 +42,9 @@ that runs entirely in your browser with seeded sample data, no backend involved.
 behaves once you're logged in, minus real accounts: click around, add/edit songs, try transpose,
 the metronome and tuner, typed notes, and audio recording. Nothing you do there leaves your
 browser or touches a real database — logging out (or deleting the demo account) just resets the
-sample data. Deployed automatically from this repo by
-[.github/workflows/deploy-demo.yml](.github/workflows/deploy-demo.yml); the real product is
-self-hosted only (see below).
+sample data. The upstream demo is deployed automatically upstream; in this fork the inherited
+[.github/workflows/deploy-demo.yml](.github/workflows/deploy-demo.yml) is manual-only and limited
+to `main`. The real product is self-hosted only (see below).
 
 To serve this demo from your own test host, put its address in a gitignored `.env.local`
 (`VITE_DEV_ORIGIN=https://test.example.com`) and run `npm run dev:demo`. It starts Vite with the
