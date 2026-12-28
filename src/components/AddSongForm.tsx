@@ -336,7 +336,7 @@ const [tempo, setTempo] = useState(initialSong?.tempo !== undefined ? String(ini
     if (parsed.composer) setComposer(parsed.composer);
     if (parsed.lyricist) setLyricist(parsed.lyricist);
     if (parsed.key) setKey(parsed.key);
-    setCapo(typeof parsed.capo === 'number' && parsed.capo > 0 ? String(parsed.capo) : '');
+    if (typeof parsed.capo === 'number') setCapo(parsed.capo > 0 ? String(parsed.capo) : '');
     if (typeof parsed.tempo === 'number') setTempo(String(parsed.tempo));
     setChordpro(parsed.chordpro);
     setParseWarnings(parsed.warnings);

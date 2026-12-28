@@ -146,6 +146,29 @@ describe('AddSongForm', () => {
     expect(paste('G   C\nThat saved')).toBe(false);
   });
 
+  it('keeps the original chart capo when pasted text has no capo directive', () => {
+    const initialSong: Song = {
+      id: 'song-1',
+      title: 'Existing Song',
+      chordpro: '[C]Existing',
+      capo: 1,
+      language: 'en',
+      tags: [],
+    };
+    const router = createMemoryRouter(
+      [{ path: '/edit', element: <AddSongForm onSave={vi.fn().mockResolvedValue(null)} initialSong={initialSong} mode="edit" /> }],
+      { initialEntries: ['/edit'] },
+    );
+    const { container } = render(<RouterProvider router={router} />);
+    const chart = container.querySelector('textarea')!;
+
+    fireEvent.paste(chart, {
+      clipboardData: { getData: () => 'G   C\nA pasted verse' },
+    });
+
+    expect(screen.getByLabelText(/original chart capo/i)).toHaveValue(1);
+  });
+
   it('hides the parse button in edit mode', () => {
     const onSave = vi.fn().mockResolvedValue(null);
     const initialSong: Song = {
