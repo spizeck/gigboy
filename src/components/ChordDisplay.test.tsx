@@ -57,6 +57,51 @@ describe('ChordDisplay lyrics / chords visibility', () => {
     expect(capoOnly.querySelector('.tab-content')?.textContent).toContain('0');
   });
 
+  it.each([
+    [0, 0, 'Db'],
+    [0, 1, 'C'],
+    [0, 2, 'B'],
+    [-1, 0, 'C'],
+    [-1, 1, 'B'],
+  ])('applies original capo 1 with personal capo %i and transpose %i as %s', (transpose, myCapo, expected) => {
+    const { container } = render(
+      <ChordDisplay chordpro="[C]test" transpose={transpose} songKey="Db" originalCapo={1} capo={myCapo} showLyrics={false} />,
+    );
+    expect(chords(container)).toBe(expected);
+  });
+
+  it('hides source comments and metadata instead of spending performance space on them', () => {
+    const chart = [
+      '{title: Test song}',
+      '{composer: Chris Composer}',
+      '{copyright: © 2026 Example}',
+      '{ccli: 1234567}',
+      '# Source comment',
+      '[C]Lyric',
+    ].join('\n');
+    const { container } = render(<ChordDisplay chordpro={chart} hideMetaDirectives />);
+    expect(container.textContent).toContain('Lyric');
+    expect(container.textContent).not.toContain('Source comment');
+    expect(container.textContent).not.toContain('Chris Composer');
+    expect(container.textContent).not.toContain('1234567');
+    expect(container.textContent).not.toContain('Test song');
+  });
+
+  it('expands a defined chorus recall only when requested', () => {
+    const chart = [
+      '{start_of_chorus}',
+      '[C]Chorus words',
+      '{end_of_chorus}',
+      '[G]Verse words',
+      '{chorus}',
+    ].join('\n');
+    const compact = render(<ChordDisplay chordpro={chart} />).container;
+    expect(compact.textContent?.match(/Chorus words/g)).toHaveLength(1);
+    cleanup();
+    const expanded = render(<ChordDisplay chordpro={chart} expandRepeats />).container;
+    expect(expanded.textContent?.match(/Chorus words/g)).toHaveLength(2);
+  });
+
   it('draws bars and repeat counts of a chords-only line in the chord row', () => {
     const song = '[Em] [D] | [Am] [Em] (x4)\n| [G] | [C] |';
     const { container } = render(<ChordDisplay chordpro={song} />);

@@ -14,8 +14,8 @@ Concert mode is a clean performance view for the stage. It shows one song at a t
 
 ## What's on screen
 
-- **Header** — the song's place in the setlist (1/4), its title and artist, the capo if there is one, and your setlist note for the song.
-- **The chart** — chords above the lyrics. Tap a chord to see its diagram, and tap again to dismiss it. Tabs and strumming patterns can be played right there too.
+- **Header** — the song's place in the setlist (1/4), its title and artist, the key you're playing in, your capo position, and your setlist note for the song.
+- **The chart** — chords above the lyrics. Tap a chord to see its diagram, and tap again to dismiss it. Tabs and strumming patterns can be played right there too. A standard ChordPro `{chorus}` recall is expanded where it belongs, so the song reads from beginning to end; the compact chart is unchanged when you edit it.
 - **Your notes** — the notes you've typed on the song (see Notes in Practice tools) are shown on the chart. Only your own notes are shown, and they can't be edited here.
 - **Next song cue** — in a setlist, the end of each song (its last page, or the bottom when scrolling) shows a small cue with the next song, its key and capo, and its setlist note. Tap it to go straight to that song.
 - **Previous / Next** buttons at the bottom. You can hide them under Preferences on your profile page.

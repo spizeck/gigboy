@@ -349,7 +349,7 @@ export interface SongHandNoteAuthor {
 }
 
 export interface ParsedLine {
-  type: 'chord-lyric' | 'directive' | 'empty' | 'tab' | 'strum' | 'section';
+  type: 'chord-lyric' | 'directive' | 'empty' | 'tab' | 'strum' | 'section' | 'comment';
   segments?: ChordSegment[];
   /** Directive name (e.g. "title", "chorus") */
   directive?: string;

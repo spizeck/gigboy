@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parsePastedSong } from './chordFormatParser';
+import { extractChordProMetadata } from './chordProMetadata';
 
 describe('parsePastedSong', () => {
   it('parses Ultimate Guitar chord and tab markup', () => {
@@ -348,5 +349,72 @@ describe('songwriter credits (composer / lyricist)', () => {
     const parsed = parsePastedSong('Written by: Jane Doe\n\nG   C\nHello there');
     expect(parsed.composer).toBe('Jane Doe');
     expect(parsed.lyricist).toBe('Jane Doe');
+  });
+
+  it('reads songwriter directives and short ChordPro metadata aliases', () => {
+    const parsed = parsePastedSong('{t: Song}\n{st: Artist Name}\n{songwriter: Jane Doe}\n[G]Hello');
+    expect(parsed.title).toBe('Song');
+    expect(parsed.artist).toBe('Artist Name');
+    expect(parsed.composer).toBe('Jane Doe');
+    expect(parsed.lyricist).toBe('Jane Doe');
+  });
+});
+
+describe('ChordPro attribution metadata', () => {
+  it('extracts album, copyright, CCLI, arranger and generic meta fields', () => {
+    const metadata = extractChordProMetadata([
+      '{album: Hymns}',
+      '{copyright: © 2026 Example Writer}',
+      '{ccli: 1234567}',
+      '{arranger: Alex Arranger}',
+      '{meta: year 2026}',
+      '[C]Hello',
+    ].join('\n'));
+    expect(metadata).toMatchObject({
+      album: 'Hymns',
+      copyright: '© 2026 Example Writer',
+      ccli: '1234567',
+      arranger: 'Alex Arranger',
+      year: '2026',
+    });
+  });
+
+  it('preserves pasted copyright, CCLI and album lines as ChordPro directives', () => {
+    const parsed = parsePastedSong([
+      'Copyright © 2026 Example Writer',
+      'CCLI Song # 1234567',
+      'Album: Hymns',
+      '',
+      'G   C',
+      'Hello there',
+    ].join('\n'));
+    expect(parsed.chordpro).toContain('{copyright: © 2026 Example Writer}');
+    expect(parsed.chordpro).toContain('{ccli: 1234567}');
+    expect(parsed.chordpro).toContain('{album: Hymns}');
+    expect(parsed.chordpro).toContain('[G]Hell[C]o there');
+  });
+
+  it('converts leading attribution before existing ChordPro directives', () => {
+    const parsed = parsePastedSong([
+      'Copyright © 2026 Example Writer',
+      '{title: Song}',
+      '{key: C}',
+      '[C]Hello',
+    ].join('\n'));
+    expect(parsed.chordpro).toContain('{copyright: © 2026 Example Writer}');
+    expect(parsed.chordpro).toContain('{title: Song}');
+  });
+
+  it('converts attribution at the end of a chart instead of rendering it as lyrics', () => {
+    const parsed = parsePastedSong([
+      'G   C',
+      'Hello there',
+      '',
+      'Copyright © 2026 Example Writer',
+      'CCLI Song # 1234567',
+    ].join('\n'));
+    expect(parsed.chordpro).toContain('{copyright: © 2026 Example Writer}');
+    expect(parsed.chordpro).toContain('{ccli: 1234567}');
+    expect(parsed.chordpro).not.toMatch(/^\s*Copyright/m);
   });
 });

@@ -1,0 +1,22 @@
+import type { TFunction } from 'i18next';
+import type { Song } from '../types';
+import { extractChordProMetadata } from './chordProMetadata';
+
+/** Attribution kept in the ChordPro source and shown outside the performance chart. */
+export function songAttributionLine(song: Song, t: TFunction): string {
+  const metadata = extractChordProMetadata(song.chordpro);
+  const parts: string[] = [];
+
+  if (metadata.arranger) parts.push(t('songView.arrangerCredit', { name: metadata.arranger }));
+  if (metadata.album) parts.push(t('songView.albumCredit', { album: metadata.album }));
+  if (metadata.year) parts.push(metadata.year);
+  if (metadata.copyright) {
+    const copyright = metadata.copyright.replace(/^copyright[:\s]+/i, '').trim();
+    parts.push(/^(?:©|\(c\))/i.test(copyright)
+      ? copyright
+      : t('songView.copyrightCredit', { copyright }));
+  }
+  if (metadata.ccli) parts.push(t('songView.ccliCredit', { ccli: metadata.ccli }));
+
+  return parts.join(' · ');
+}

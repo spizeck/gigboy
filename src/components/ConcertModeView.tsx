@@ -67,53 +67,67 @@ function computePageOffsets(contentEl: HTMLElement, viewportHeight: number): num
   const contentRect = contentEl.getBoundingClientRect();
   const contentTop = contentRect.top;
 
-  const offsets: number[] = [0];
-  let pageStartY = 0;
-
   const relTop = (el: Element) => el.getBoundingClientRect().top - contentTop;
   const relBottom = (el: Element) => el.getBoundingClientRect().bottom - contentTop;
-
-  const processAtom = (el: Element) => {
-    const elTop = relTop(el);
-    const elBottom = relBottom(el);
-    if (elBottom - pageStartY > viewportHeight && elTop > pageStartY) {
-      pageStartY = elTop;
-      offsets.push(pageStartY);
-    }
-  };
-
-  const processSection = (section: HTMLElement) => {
-    const secTop = relTop(section);
-    const secBottom = relBottom(section);
-    const secHeight = secBottom - secTop;
-
-    if (secBottom - pageStartY <= viewportHeight) return; // whole section fits
-
-    if (secHeight <= viewportHeight && secTop > pageStartY) {
-      // Keep the whole section together on a new page
-      pageStartY = secTop;
-      offsets.push(pageStartY);
-      return;
-    }
-
-    // Section is taller than one page — split line by line
-    for (const child of Array.from(section.children)) {
-      processAtom(child);
-    }
-  };
-
   const chordDisplay = contentEl.querySelector('.chord-display');
-  if (!chordDisplay) return offsets;
+  if (!chordDisplay) return [0];
 
-  for (const child of Array.from(chordDisplay.children) as HTMLElement[]) {
-    if (child.classList.contains('chord-section')) {
-      processSection(child);
+  const chartChildren = Array.from(chordDisplay.children) as HTMLElement[];
+  if (chartChildren.length === 0) return [0];
+  const contentBottom = Math.max(...chartChildren.map((child) => relBottom(child)));
+
+  // Greedy pages at a caller-supplied fill limit. Sections are split line by line; a label
+  // looks ahead to its first content line so the heading is never stranded by itself.
+  const computeForLimit = (fillLimit: number): number[] => {
+    const offsets: number[] = [0];
+    let pageStartY = 0;
+
+    const processAtom = (el: Element, next?: Element) => {
+      const elTop = relTop(el);
+      const elBottom = relBottom(el);
+      const bottom = el.classList.contains('section-label') && next ? relBottom(next) : elBottom;
+      if (bottom - pageStartY > fillLimit && elTop > pageStartY) {
+        pageStartY = elTop;
+        offsets.push(pageStartY);
+      }
+    };
+
+    const processSection = (section: HTMLElement) => {
+      const children = Array.from(section.children);
+      children.forEach((child, index) => processAtom(child, children[index + 1]));
+    };
+
+    chartChildren.forEach((child, index) => {
+      if (child.classList.contains('chord-section')) {
+        processSection(child);
+      } else {
+        processAtom(child, chartChildren[index + 1]);
+      }
+    });
+
+    return offsets;
+  };
+
+  const fullestOffsets = computeForLimit(viewportHeight);
+  if (fullestOffsets.length <= 1) return fullestOffsets;
+
+  // Use the minimum page count, but lower each page's fill target toward the average. This
+  // distributes unavoidable whitespace across the song instead of leaving the final page
+  // almost empty. Binary search finds the lowest fill target that still needs no extra pages.
+  let low = contentBottom / fullestOffsets.length;
+  let high = viewportHeight;
+  let best = fullestOffsets;
+  for (let iteration = 0; iteration < 12; iteration += 1) {
+    const mid = (low + high) / 2;
+    const offsets = computeForLimit(mid);
+    if (offsets.length <= fullestOffsets.length) {
+      best = offsets;
+      high = mid;
     } else {
-      processAtom(child);
+      low = mid;
     }
   }
-
-  return offsets;
+  return best;
 }
 
 // A wide screen in page mode shows the chart in columns, like a printed chord sheet, so more of
@@ -163,7 +177,7 @@ function layoutChart(
   // Columns are at least the chart's side padding twice over apart, so a column's text never
   // comes closer to the next one than to the edge of the screen.
   const column = Math.min(Math.max(longest, COLUMN_MIN_EM * em), COLUMN_MAX_EM * em);
-  const perPage = Math.min(MAX_COLUMNS, Math.floor(width / (column + padX)));
+  let perPage = Math.min(MAX_COLUMNS, Math.floor(width / (column + padX)));
   if (perPage < 2) return computePageOffsets(content, height);
   content.dataset.columnsFit = '';
   if (!allowed) return computePageOffsets(content, height);
@@ -171,7 +185,7 @@ function layoutChart(
   // columns is the margin at a screen's edge twice over. So each page's columns sit centred on
   // the screen, and the gap between the last column of a page and the first of the next is
   // the same as any other (which CSS columns need).
-  const gap = width / perPage - column;
+  let gap = width / perPage - column;
 
   // First pass: one page wide, the rest of the song running on into overflow columns, to count
   // the columns it fills.
@@ -184,7 +198,7 @@ function layoutChart(
     columnGap: `${gap}px`,
     columnFill: 'auto',
   });
-  const pitch = column + gap; // one column and its gap
+  let pitch = column + gap; // one column and its gap
   const chartLeft = chart.getBoundingClientRect().left + gap / 2;
   let lastColumn = 0;
   for (const child of Array.from(chart.children)) {
@@ -194,7 +208,34 @@ function layoutChart(
       lastColumn = Math.max(lastColumn, Math.round(left / pitch));
     }
   }
-  const pages = Math.ceil((lastColumn + 1) / perPage);
+  let pages = Math.ceil((lastColumn + 1) / perPage);
+  // When one fewer column per page still needs the same number of pages, prefer the
+  // arrangement with fewer empty column slots. This keeps final pages from holding one
+  // sparse column while the preceding page is full.
+  if (pages > 1) {
+    const columnCount = lastColumn + 1;
+    let bestPerPage = perPage;
+    let bestEmptySlots = perPage * pages - columnCount;
+    for (let candidate = perPage - 1; candidate >= 2; candidate -= 1) {
+      const candidatePages = Math.ceil(columnCount / candidate);
+      const emptySlots = candidate * candidatePages - columnCount;
+      if (candidatePages === pages && emptySlots < bestEmptySlots) {
+        bestPerPage = candidate;
+        bestEmptySlots = emptySlots;
+      }
+    }
+    if (bestPerPage !== perPage) {
+      perPage = bestPerPage;
+      gap = width / perPage - column;
+      pitch = column + gap;
+      Object.assign(chart.style, {
+        paddingInline: `${gap / 2}px`,
+        columnCount: String(perPage),
+        columnGap: `${gap}px`,
+      });
+    }
+  }
+  pages = Math.ceil((lastColumn + 1) / perPage);
   if (pages === 1) {
     // All on one screen. Columns fill one at a time, top to bottom, like a printed sheet (not
     // shared out evenly, which split verses at odd places), and only as many as the song needs,
@@ -2190,11 +2231,16 @@ export default function ConcertModeView({
       );
     });
 
-  // This member's own capo, or else the note that the song's chart was written with one.
+  // This member's own capo. The chart's original capo is metadata, not this musician's setting.
   const capoLabel = (song: Song) => {
     const mine = capoBySongId?.[song.id] ?? 0;
-    if (mine > 0) return t('concert.capo', { fret: mine });
-    return (song.capo ?? 0) > 0 ? t('songView.capoNote', { capo: song.capo }) : null;
+    return mine > 0 ? t('concert.capo', { fret: mine }) : t('concert.noCapo');
+  };
+
+  const performanceKeyLabel = (song: Song, index: number) => {
+    if (!song.key?.trim()) return null;
+    const adjustment = index === currentIndex ? transpose : song.preferredTranspose ?? 0;
+    return t('concert.key', { key: transposeKey(song.key, adjustment) });
   };
 
   // The cue for the next song. Scrolling, it ends the song's running text; paged, it's laid
@@ -2206,8 +2252,7 @@ export default function ConcertModeView({
     // What to get ready for: the key it's played in, and this member's capo — including
     // taking it off when this song has one and the next doesn't.
     const key = next.key?.trim() ? transposeKey(next.key, next.preferredTranspose ?? 0) : null;
-    const thisCapo = songs[index] ? capoBySongId?.[songs[index].id] ?? 0 : 0;
-    const capo = capoLabel(next) ?? (thisCapo > 0 ? t('concert.noCapo') : null);
+    const capo = capoLabel(next);
     const hints = [key && t('concert.key', { key }), capo].filter(Boolean).join(' · ');
     const note = songNotes?.[next.id]?.trim();
     const breakInfo = breaksAfter?.get(index);
@@ -2252,13 +2297,15 @@ export default function ConcertModeView({
 
   const renderSongTitle = (song: Song, index: number) => {
     const note = songNotes?.[song.id]?.trim();
+    const keyLabel = performanceKeyLabel(song, index);
     return (
       <>
         <h2>
           {isMultiSong && <span className="concert-song-position">{index + 1}/{songs.length}</span>}
           {song.title}
           {song.artist && <span className="concert-song-artist">{song.artist}</span>}
-          {capoLabel(song) && <span className="capo-badge">{capoLabel(song)}</span>}
+          {keyLabel && <span className="key-badge">{keyLabel}</span>}
+          <span className="capo-badge">{capoLabel(song)}</span>
         </h2>
         {note && <p className="concert-song-note">{note}</p>}
       </>
@@ -2384,7 +2431,10 @@ export default function ConcertModeView({
                   <ChordDisplay
                     chordpro={currentSong.chordpro}
                     transpose={transpose}
+                    songKey={currentSong.key}
+                    originalCapo={currentSong.capo ?? 0}
                     capo={myCapo}
+                    expandRepeats
                     showChords={showChords}
                     showLyrics={showLyrics}
                     notation={chordNotation}
@@ -2454,7 +2504,10 @@ export default function ConcertModeView({
                   <ChordDisplay
                     chordpro={song.chordpro}
                     transpose={song.preferredTranspose ?? 0}
+                    songKey={song.key}
+                    originalCapo={song.capo ?? 0}
                     capo={capoBySongId?.[song.id] ?? 0}
+                    expandRepeats
                     showChords={showChords}
                     showLyrics={showLyrics}
                     notation={chordNotation}

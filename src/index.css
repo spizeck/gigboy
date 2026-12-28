@@ -1749,6 +1749,9 @@ input, select, textarea { font: inherit; color: var(--text); }
 }
 
 .song-view-artist { color: var(--song-item-muted); margin-top: var(--space-2xs); }
+.song-view-author,
+.song-view-attribution { color: var(--song-item-muted); font-size: var(--text-sm); margin: var(--space-3xs) 0 0; }
+.song-view-attribution { font-size: var(--text-xs); }
 .song-view-badges {
   display: flex;
   flex-wrap: wrap;
@@ -2098,6 +2101,7 @@ input, select, textarea { font: inherit; color: var(--text); }
 }
 .toggle-label input { accent-color: var(--accent); width: 15px; height: 15px; }
 
+.key-badge,
 .capo-badge {
   background: var(--chord-bg);
   color: var(--accent);
@@ -3511,6 +3515,7 @@ input, select, textarea { font: inherit; color: var(--text); }
   font-size: var(--text-sm);
   line-height: 1.2;
   min-width: 1ch;
+  padding-inline-end: .45ch;
 }
 
 .chord-name-btn {
@@ -3552,12 +3557,12 @@ input, select, textarea { font: inherit; color: var(--text); }
 }
 
 .song-view-body .lyric-text {
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .song-view-body .chord-name-btn {
-  white-space: normal;
+  white-space: pre;
 }
 
 /*
@@ -3601,6 +3606,8 @@ input, select, textarea { font: inherit; color: var(--text); }
   padding: var(--space-3xs) var(--space-sm);
   margin: var(--space-lg) 0 var(--space-2xs);
   font-family: inherit;
+  break-after: avoid;
+  break-inside: avoid;
 }
 
 /* A scroll hold ({hold: 16 bars, Solo}): Concert Mode's autoscroll holds still here. */
@@ -3645,12 +3652,12 @@ input, select, textarea { font: inherit; color: var(--text); }
   }
 
   .song-view .lyric-text {
-    overflow-wrap: anywhere;
-    word-break: break-word;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .song-view .chord-name-btn {
-    white-space: normal;
+    white-space: pre;
   }
 
   .song-view .chord-line.chord-line--pinned {
@@ -4982,12 +4989,12 @@ input, select, textarea { font: inherit; color: var(--text); }
 }
 
 .chordpro-preview .lyric-text {
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .chordpro-preview .chord-name-btn {
-  white-space: normal;
+  white-space: pre;
 }
 
 /* ─── ChordPro Toolbar ───────────────────────────────────────────────────────── */
@@ -7870,12 +7877,12 @@ input, select, textarea { font: inherit; color: var(--text); }
 }
 
 .concert-song-surface .lyric-text {
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .concert-song-surface .chord-name-btn {
-  white-space: normal;
+  white-space: pre;
   font-size: inherit;
 }
 
@@ -8944,8 +8951,13 @@ input, select, textarea { font: inherit; color: var(--text); }
 .setlist-print-chart-header h2 { font-size: var(--text-xl); margin: 0; }
 .setlist-print-chart-number { color: #888; }
 .setlist-print-chart-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); color: #555; font-size: var(--text-sm); margin: var(--space-2xs) 0 0; }
+.setlist-print-chart-attribution { color: #555; font-size: var(--text-xs); margin: var(--space-3xs) 0 0; }
 .setlist-print-chart-note { font-style: italic; color: #555; margin: var(--space-2xs) 0 0; }
-.setlist-print-chart .chord-display { font-size: var(--text-base); }
+.setlist-print-chart .chord-display { font-size: var(--text-base); overflow-x: hidden; }
+.setlist-print-chart .chord-line { flex-wrap: wrap; white-space: normal; align-items: flex-start; row-gap: var(--space-2xs); }
+.setlist-print-chart .chord-segment { white-space: pre-wrap; min-width: 0; max-width: 100%; }
+.setlist-print-chart .lyric-text { overflow-wrap: break-word; word-break: normal; }
+.setlist-print-chart .chord-name-btn { white-space: pre; }
 
 @page { margin: 1.5cm; }
 

@@ -5,6 +5,7 @@ import i18n from '../i18n';
  */
 
 import { CHORD_SOURCE, CHORD_TOKEN_RE, CHORD_SCAN_RE, normalizeChordSymbols } from './chordGrammar';
+import { extractChordProMetadata } from './chordProMetadata';
 
 export interface ParsedSong {
   title?: string;
@@ -411,12 +412,38 @@ function isMetadataNoise(line: string): boolean {
   const trimmed = line.trim();
   if (!trimmed) return false;
   return SOURCE_BOILERPLATE_RE.test(trimmed)
-    || /^ccli\s+song\s*#/i.test(trimmed)
-    || /^copyright\b/i.test(trimmed)
     || /^transpos(e|ition)\b/i.test(trimmed)
     || /^tuning\b/i.test(trimmed)
     // OnSong metadata directives we don't model (Flow = section order, Time = time signature).
-    || /^(?:flow|time|duration|number|book|midi|topic|ccli|copyright|restrictions)\s*:/i.test(trimmed);
+    || /^(?:flow|time|duration|number|book|midi|topic|restrictions)\s*:/i.test(trimmed);
+}
+
+/** Converts attribution metadata commonly pasted above a chart into ChordPro directives. */
+function parseAttributionDirective(line: string): string | null {
+  const trimmed = line.trim();
+  if (!trimmed) return null;
+
+  const ccli = trimmed.match(/^ccli(?:\s+song)?\s*#?\s*:?\s*(\d+)\s*$/i);
+  if (ccli) return `{ccli: ${ccli[1]}}`;
+
+  const labeled = trimmed.match(/^(album|arranger|arranged\s+by|year|copyright)\s*:\s*(.+)$/i);
+  if (labeled) {
+    const name = labeled[1].toLowerCase().startsWith('arranged') ? 'arranger' : labeled[1].toLowerCase();
+    return `{${name}: ${labeled[2].trim()}}`;
+  }
+
+  // `(C)Lyric` is parenthesized-chord notation, not a copyright mark; require a space after (c).
+  const copyright = trimmed.match(/^(?:copyright\s+)?((?:©\s*.+|\(c\)\s+.+))$/i);
+  if (copyright) return `{copyright: ${copyright[1].trim()}}`;
+
+  return null;
+}
+
+function convertAttributionLines(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => parseAttributionDirective(line) ?? line)
+    .join('\n');
 }
 
 const PAREN_CHORD_RE = new RegExp(`\\((${CHORD_SOURCE})\\)`, 'g');
@@ -461,6 +488,11 @@ function parseLeadingMetadata(lines: string[]): {
       continue;
     }
     if (isMetadataNoise(current)) continue;
+    const attributionDirective = parseAttributionDirective(current);
+    if (attributionDirective) {
+      kept.push(attributionDirective);
+      continue;
+    }
     const parsedMetadata = parseMetadataLine(current);
     if (parsedMetadata) {
       artist = parsedMetadata.artist ?? artist;
@@ -509,7 +541,8 @@ export function parsePastedSong(text: string): ParsedImportResult {
   const content = meta.content;
 
   if (hasChordProMarkers) {
-    const parsed = parseChordPro(input);
+    // Leading non-directive attribution has already been converted to ChordPro in `content`.
+    const parsed = parseChordPro(convertAttributionLines(content.join('\n')));
     return {
       ...parsed,
       artist: parsed.artist ?? meta.artist,
@@ -641,7 +674,7 @@ export function parsePastedSong(text: string): ParsedImportResult {
     key: meta.key,
     capo: meta.capo,
     tempo: meta.tempo,
-    chordpro: withDirectives,
+    chordpro: convertAttributionLines(withDirectives),
     warnings,
     detectedSource,
   };
@@ -652,66 +685,18 @@ export function parsePastedSong(text: string): ParsedImportResult {
  * Handles directives like {title: ...}, {artist: ...}, {key: ...}, {capo: ...}
  */
 function parseChordPro(text: string): ParsedSong {
-  const lines = text.split('\n');
-  let title = '';
-  let artist = '';
-  let composer = '';
-  let lyricist = '';
-  let key = '';
-  let capo = 0;
-  let tempo = 0;
-  const content: string[] = [];
-
-  for (const line of lines) {
-    // Check for directives
-    const directiveMatch = line.match(/^\{\s*(\w+)\s*:\s*([^}]+)\s*\}$/);
-    if (directiveMatch) {
-      let [, directive, value] = directiveMatch;
-      // ChordPro also allows the generic form {meta: composer Jane Doe}.
-      const metaMatch = directive.toLowerCase() === 'meta' ? value.trim().match(/^(\w+)\s+(.+)$/) : null;
-      if (metaMatch) [, directive, value] = metaMatch;
-      const val = value.trim();
-      switch (directive.toLowerCase()) {
-        case 'title':
-          title = val;
-          break;
-        case 'artist':
-          artist = val;
-          break;
-        case 'composer':
-          composer = val;
-          break;
-        case 'lyricist':
-          lyricist = val;
-          break;
-        // Not a ChordPro directive, but older gigboy exports wrote the songwriter this way.
-        case 'author':
-          composer ||= val;
-          lyricist ||= val;
-          break;
-        case 'key':
-          key = val;
-          break;
-        case 'capo':
-          capo = parseInt(val) || 0;
-          break;
-        case 'tempo':
-          tempo = parseInt(val) || 0;
-          break;
-      }
-    }
-    content.push(line);
-  }
+  const metadata = extractChordProMetadata(text);
 
   return {
-    title: title || undefined,
-    artist: artist || undefined,
-    composer: composer || undefined,
-    lyricist: lyricist || undefined,
-    key: key || undefined,
-    capo: capo || undefined,
-    tempo: tempo || undefined,
-    chordpro: content.join('\n').trim(),
+    title: metadata.title,
+    artist: metadata.artist ?? metadata.subtitle,
+    composer: metadata.composer,
+    lyricist: metadata.lyricist,
+    key: metadata.key,
+    capo: metadata.capo || undefined,
+    tempo: metadata.tempo || undefined,
+    // Keep the complete source. Rendering decides which metadata is shown in song fields.
+    chordpro: text.trim(),
   };
 }
 

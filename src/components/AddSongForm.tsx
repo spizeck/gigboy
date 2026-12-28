@@ -14,7 +14,7 @@ import TabDisplay from './TabDisplay';
 import TabSequencerModal from './TabSequencerModal';
 import { LANGUAGE_NAMES } from '../utils/languages';
 import { parsePastedSong } from '../utils/chordFormatParser';
-import { transposeChord } from '../utils/chordParser';
+import { transposeKey } from '../utils/chordParser';
 import { normalizeKey } from '../utils/songFilters';
 import { extractTabBlocks, replaceNthTabBlock } from '../utils/tabParser';
 import StrumEditorModal from './StrumEditorModal';
@@ -68,7 +68,7 @@ type SongFormValues = {
   key: string;
   /** Semitones the band sees the song moved by (`preferredTranspose`). */
   transpose: number;
-  /** Note that the chart was written with a capo on this fret; changes no chords. */
+  /** Fret the stored chart's chord shapes were written for. */
   capo: string;
   tempo: string;
   timeSignature: string;
@@ -336,6 +336,7 @@ const [tempo, setTempo] = useState(initialSong?.tempo !== undefined ? String(ini
     if (parsed.composer) setComposer(parsed.composer);
     if (parsed.lyricist) setLyricist(parsed.lyricist);
     if (parsed.key) setKey(parsed.key);
+    setCapo(typeof parsed.capo === 'number' && parsed.capo > 0 ? String(parsed.capo) : '');
     if (typeof parsed.tempo === 'number') setTempo(String(parsed.tempo));
     setChordpro(parsed.chordpro);
     setParseWarnings(parsed.warnings);
@@ -817,7 +818,7 @@ const [tempo, setTempo] = useState(initialSong?.tempo !== undefined ? String(ini
                   {transpose !== 0 && (
                     <p className="form-hint">
                       {hintKey
-                        ? t('songForm.bandSeesIn', { key: transposeChord(hintKey, transpose) })
+                        ? t('songForm.bandSeesIn', { key: transposeKey(hintKey, transpose) })
                         : t(transpose > 0 ? 'songForm.bandSeesUp' : 'songForm.bandSeesDown', { count: Math.abs(transpose) })}
                     </p>
                   )}

@@ -429,8 +429,8 @@
     "decreaseCapo": "Diminuir capotraste",
     "myCapoCaption": "Meu capotraste",
     "capoOff": "Sem",
-    "capoNote": "Nota de capotraste: {{capo}}",
-    "capoNoteHint": "A cifra foi escrita com capotraste nesta casa. Esta nota não muda nenhum acorde.",
+    "capoNote": "Capotraste original da cifra: {{capo}}",
+    "capoNoteHint": "As formas de acordes desta cifra foram escritas para capotraste nesta casa. Isso não muda o tom real por si só.",
     "increaseCapo": "Aumentar capotraste",
     "openConcertMode": "Abrir no modo show",
     "hideTuner": "Ocultar afinador",
@@ -495,7 +495,11 @@
     "updatedFromFileWarnings_many": "Atualizada a partir de {{file}} com {{count}} avisos.",
     "semitones_many": "{{value}} semitons",
     "musicBy": "Música: {{name}}",
-    "lyricsBy": "Letra: {{name}}"
+    "lyricsBy": "Letra: {{name}}",
+    "arrangerCredit": "Arranjo: {{name}}",
+    "albumCredit": "Álbum: {{album}}",
+    "copyrightCredit": "Copyright {{copyright}}",
+    "ccliCredit": "CCLI {{ccli}}"
   },
   "songForm": {
     "discardConfirm": "Descartar esta música?",
@@ -550,7 +554,7 @@
     "transposeDown": "Transpor para baixo para a banda",
     "transposeUp": "Transpor para cima para a banda",
     "keyInvalid": "“{{key}}” não é um tom. Use uma nota de A a G (ou H), com # ou b e m para menor, como G, Bb ou F#m.",
-    "capoNote": "Nota de capotraste",
+    "capoNote": "Capotraste original da cifra",
     "bandSeesIn": "A banda vê em {{key}}.",
     "bandSeesUp_one": "A banda vê {{count}} semitom acima.",
     "bandSeesUp_other": "A banda vê {{count}} semitons acima.",

@@ -9,13 +9,15 @@ import ChordDisplay from '../components/ChordDisplay';
 import LanguageBadge from '../components/LanguageBadge';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { formatDuration } from '../utils/duration';
+import { songAttributionLine } from '../utils/songAttribution';
+import { transposeKey } from '../utils/chordParser';
 import { useTranslation } from 'react-i18next';
 
 type PrintLayout = 'sheet' | 'charts';
 
 function songMetaLine(song: Song): string {
   const parts: string[] = [];
-  if (song.key) parts.push(i18n.t('setlistPages.metaKey', { key: song.key }));
+  if (song.key) parts.push(i18n.t('setlistPages.metaKey', { key: transposeKey(song.key, song.preferredTranspose ?? 0) }));
   if (song.capo && song.capo > 0) parts.push(i18n.t('songView.capoNote', { capo: song.capo }));
   if (song.tempo) parts.push(i18n.t('setlistPages.metaBpm', { tempo: song.tempo }));
   if (song.timeSignature) parts.push(song.timeSignature);
@@ -166,29 +168,38 @@ export default function BandSetlistPrintPage() {
           })
         ) : (
           <div className="setlist-print-charts">
-            {setlistSongs.map((song, index) => (
-              <article key={song.id} className="setlist-print-chart">
-                <header className="setlist-print-chart-header">
-                  <h2>
-                    <span className="setlist-print-chart-number">{index + 1}.</span> {song.title}
-                  </h2>
-                  <p className="setlist-print-chart-meta">
-                    {song.artist && <span>{song.artist}</span>}
-                    <LanguageBadge code={song.language} />
-                    {songMetaLine(song) && <span>{songMetaLine(song)}</span>}
-                  </p>
-                  {setlist.songNotes?.[song.id]?.trim() && (
-                    <p className="setlist-print-chart-note">{setlist.songNotes[song.id]}</p>
-                  )}
-                </header>
-                <ChordDisplay
-                  chordpro={song.chordpro}
-                  transpose={song.preferredTranspose ?? 0}
-                  showChords
-                  hideMetaDirectives
-                />
-              </article>
-            ))}
+            {setlistSongs.map((song, index) => {
+              const attribution = songAttributionLine(song, t);
+              return (
+                <article key={song.id} className="setlist-print-chart">
+                  <header className="setlist-print-chart-header">
+                    <h2>
+                      <span className="setlist-print-chart-number">{index + 1}.</span> {song.title}
+                    </h2>
+                    <p className="setlist-print-chart-meta">
+                      {song.artist && <span>{song.artist}</span>}
+                      <LanguageBadge code={song.language} />
+                      {songMetaLine(song) && <span>{songMetaLine(song)}</span>}
+                    </p>
+                    {attribution && <p className="setlist-print-chart-attribution">{attribution}</p>}
+                    {setlist.songNotes?.[song.id]?.trim() && (
+                      <p className="setlist-print-chart-note">{setlist.songNotes[song.id]}</p>
+                    )}
+                  </header>
+                  <ChordDisplay
+                    chordpro={song.chordpro}
+                    transpose={song.preferredTranspose ?? 0}
+                    songKey={song.key}
+                    originalCapo={song.capo ?? 0}
+                    // Print has no personal musician profile: keep the chart's written shapes,
+                    // moved only by the band's performance-key transposition.
+                    capo={song.capo ?? 0}
+                    showChords
+                    hideMetaDirectives
+                  />
+                </article>
+              );
+            })}
           </div>
         )}
       </div>

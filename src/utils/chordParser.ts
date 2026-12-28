@@ -2,6 +2,7 @@ import type { ParsedLine, ChordSegment } from '../types';
 import { CHORD_TOKEN_RE } from './chordGrammar';
 
 const DIRECTIVE_RE = /^\{([^:}]+)(?::([^}]*))?\}$/;
+const DIRECTIVE_ALIASES: Record<string, string> = { t: 'title', st: 'subtitle', k: 'key' };
 
 // Valueless directives (no `:value`) are only recognized as directives when the name
 // is one of these — anything else wrapped in braces (e.g. ad-lib lyrics like "{la la la}")
@@ -42,11 +43,14 @@ function parseLine(raw: string, sourceLine: number): ParsedLine {
   const trimmed = raw.trim();
 
   if (trimmed === '') return { type: 'empty', raw, sourceLine };
+  // ChordPro lines starting with # are source comments, never lyrics.
+  if (trimmed.startsWith('#')) return { type: 'comment', raw, sourceLine };
 
   // ChordPro directive: {title: My Song} or {chorus}
   const dirMatch = trimmed.match(DIRECTIVE_RE);
   if (dirMatch) {
-    const directive = dirMatch[1].trim().toLowerCase();
+    const rawDirective = dirMatch[1].trim().toLowerCase();
+    const directive = DIRECTIVE_ALIASES[rawDirective] ?? rawDirective;
     const directiveValue = dirMatch[2]?.trim();
     if (directiveValue || KNOWN_VALUELESS_DIRECTIVES.has(directive)) {
       return { type: 'directive', directive, directiveValue, raw, sourceLine };
@@ -204,6 +208,54 @@ export function parseChordPro(text: string): ParsedLine[] {
   return parseRange(0, rawLines.length);
 }
 
+function cloneParsedLines(lines: ParsedLine[]): ParsedLine[] {
+  return lines.map((line) => ({
+    ...line,
+    segments: line.segments?.map((segment) => ({ ...segment })),
+    tabLines: line.tabLines ? [...line.tabLines] : undefined,
+    strumLines: line.strumLines ? [...line.strumLines] : undefined,
+    sectionLines: line.sectionLines ? cloneParsedLines(line.sectionLines) : undefined,
+  }));
+}
+
+/**
+ * Expands ChordPro's standard `{chorus}` recall directive. The reference is unambiguous only
+ * after a chorus has been defined: standard ChordPro recalls the preceding chorus, with an
+ * optional display label for that occurrence. Recalls before any definition are left as
+ * labels rather than guessing an arrangement.
+ */
+export function expandChordProRepeats(lines: ParsedLine[]): ParsedLine[] {
+  const expanded: ParsedLine[] = [];
+  const choruses: ParsedLine[] = [];
+
+  for (const line of lines) {
+    if (line.type === 'section' && line.sectionType === 'chorus') {
+      choruses.push(line);
+      expanded.push(line);
+      continue;
+    }
+
+    if (line.type === 'directive' && line.directive === 'chorus' && choruses.length > 0) {
+      // Standard ChordPro: a recall repeats the preceding chorus. Its optional value is the
+      // label shown for this occurrence (for example {chorus: Final}), not a custom selector.
+      const source = choruses[choruses.length - 1];
+      const clonedLines = cloneParsedLines(source.sectionLines ?? []);
+      expanded.push({
+        type: 'section',
+        sectionType: 'chorus',
+        sectionLabel: line.directiveValue || source.sectionLabel,
+        sectionLines: clonedLines,
+        raw: line.raw,
+      });
+      continue;
+    }
+
+    expanded.push(line);
+  }
+
+  return expanded;
+}
+
 /** Check if any segment in a line has a chord. */
 export function lineHasChords(line: ParsedLine): boolean {
   return !!line.segments?.some((s) => s.chord !== '');
@@ -233,12 +285,19 @@ const FLAT_NOTES  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb',
 // really B). Normalize to the equivalent in-table note before transposing.
 const ENHARMONIC_EQUIVALENTS: Record<string, string> = { Cb: 'B', Fb: 'E', 'E#': 'F', 'B#': 'C' };
 
-function transposeNote(note: string, semitones: number): string {
+function noteIndex(note: string): number {
   const plain = note.replace('♯', '#').replace('♭', 'b');
   const normalized = ENHARMONIC_EQUIVALENTS[plain] ?? plain;
-  const scale = normalized.includes('b') ? FLAT_NOTES : SHARP_NOTES;
-  const idx = scale.indexOf(normalized);
+  const sharp = SHARP_NOTES.indexOf(normalized);
+  return sharp >= 0 ? sharp : FLAT_NOTES.indexOf(normalized);
+}
+
+function transposeNote(note: string, semitones: number, preferFlats = false): string {
+  const plain = note.replace('♯', '#').replace('♭', 'b');
+  const normalized = ENHARMONIC_EQUIVALENTS[plain] ?? plain;
+  const idx = noteIndex(normalized);
   if (idx === -1) return note;
+  const scale = preferFlats || normalized.includes('b') ? FLAT_NOTES : SHARP_NOTES;
   return scale[((idx + semitones) % 12 + 12) % 12];
 }
 
@@ -278,20 +337,35 @@ export function replaceChordOccurrence(
   return chordproText;
 }
 
-export function transposeChord(chord: string, semitones: number): string {
+export function transposeChord(chord: string, semitones: number, preferFlats = false): string {
   if (semitones === 0) return chord;
   // Match root note (e.g. "C", "D#", "Bb") and the rest (e.g. "m7", "maj", "/G")
   const match = chord.match(/^([A-G][#b♯♭]?)(.*?)(?:\/([A-G][#b♯♭]?))?$/);
   if (!match) return chord;
   const [, root, quality, bass] = match;
-  const newRoot = transposeNote(root, semitones);
-  const newBass = bass ? '/' + transposeNote(bass, semitones) : '';
+  const newRoot = transposeNote(root, semitones, preferFlats);
+  const newBass = bass ? '/' + transposeNote(bass, semitones, preferFlats) : '';
   return `${newRoot}${quality}${newBass}`;
+}
+
+function keyPrefersFlats(index: number, minor: boolean): boolean {
+  // Prefer the enharmonic spelling with the simpler key signature. The tied keys
+  // (F♯/G♭ major, D♯/E♭ minor) are uncommon enough that either readable spelling is fine.
+  return minor ? [2, 3, 5, 7, 10].includes(index) : [1, 3, 5, 8, 10].includes(index);
 }
 
 /** Transposes a song's key as people write it: also "em", or the German "H" for B. */
 export function transposeKey(key: string, semitones: number): string {
   const written = key.trim();
   if (semitones === 0) return written;
-  return transposeChord(written.replace(/^[a-h]/, (note) => note.toUpperCase()).replace(/^H/, 'B'), semitones);
+  const normalized = written.replace(/^[a-h]/, (note) => note.toUpperCase()).replace(/^H/, 'B');
+  const match = normalized.match(/^([A-G][#b♯♭]?)(.*)$/);
+  if (!match) return written;
+  const [, root, quality] = match;
+  const index = noteIndex(root);
+  if (index === -1) return written;
+  const nextIndex = ((index + semitones) % 12 + 12) % 12;
+  const minor = /^(m\b|min\b|minor\b)/i.test(quality.trim());
+  const scale = keyPrefersFlats(nextIndex, minor) ? FLAT_NOTES : SHARP_NOTES;
+  return `${scale[nextIndex]}${quality}`;
 }
