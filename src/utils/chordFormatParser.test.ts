@@ -426,6 +426,12 @@ describe('ChordPro attribution metadata', () => {
     expect(parsePastedSong('{CAPO: 0}\n[C]Hello').capo).toBe(0);
   });
 
+  it('converts chord rows even when the paste starts with a capo directive', () => {
+    const parsed = parsePastedSong('{CAPO: 2}\nC       G\nHello there');
+    expect(parsed.capo).toBe(2);
+    expect(parsed.chordpro).toContain('[C]Hello th[G]ere');
+  });
+
   it('converts attribution at the end of a chart instead of rendering it as lyrics', () => {
     const parsed = parsePastedSong([
       'G   C',

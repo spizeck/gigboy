@@ -534,14 +534,17 @@ export function parsePastedSong(text: string): ParsedImportResult {
 
   const warnings: string[] = [];
 
-  // Detect existing ChordPro: directive syntax OR properly formed inline chord markers.
-  // Use INLINE_CHORD_MARKER_RE instead of /\[[A-G]/i to avoid false matches on
-  // section labels like [Chorus] or [Bridge] that start with a letter in A–G.
-  const hasChordProMarkers = /\{\s*[a-z_]+\s*:/i.test(input);
-
   const lines = input.split('\n');
   const meta = parseLeadingMetadata(lines);
   const content = meta.content;
+  const sourceMetadata = extractChordProMetadata(input);
+
+  // Treat directive-only or inline-chord input as existing ChordPro. If bare chord rows
+  // are present, run the chord-row converter even when metadata directives are present:
+  // pasted charts commonly mix `{capo: ...}` with chords written above the lyrics.
+  const hasBareChordRows = lines.some((line) => lineLooksLikeChordRow(line));
+  const hasChordProMarkers = !hasBareChordRows
+    && /\{\s*[a-z_]+\s*:/i.test(input);
 
   if (hasChordProMarkers) {
     // Leading non-directive attribution has already been converted to ChordPro in `content`.
@@ -671,12 +674,12 @@ export function parsePastedSong(text: string): ParsedImportResult {
     .join('\n');
 
   return {
-    artist: meta.artist,
-    composer: meta.composer,
-    lyricist: meta.lyricist,
-    key: meta.key,
-    capo: meta.capo,
-    tempo: meta.tempo,
+    artist: meta.artist ?? sourceMetadata.artist,
+    composer: meta.composer ?? sourceMetadata.composer,
+    lyricist: meta.lyricist ?? sourceMetadata.lyricist,
+    key: meta.key ?? sourceMetadata.key,
+    capo: meta.capo ?? sourceMetadata.capo,
+    tempo: meta.tempo ?? sourceMetadata.tempo,
     chordpro: convertAttributionLines(withDirectives),
     warnings,
     detectedSource,
