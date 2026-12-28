@@ -70,6 +70,12 @@ describe('ChordDisplay lyrics / chords visibility', () => {
     expect(chords(container)).toBe(expected);
   });
 
+  it('does not shift exact tab frets for personal capo', () => {
+    const chart = '{start_of_tab}\ne|--2--4--|\n{end_of_tab}';
+    const { container } = render(<ChordDisplay chordpro={chart} originalCapo={1} capo={2} />);
+    expect(container.querySelector('.tab-content')?.textContent).toContain('2--4');
+  });
+
   it('hides source comments and metadata instead of spending performance space on them', () => {
     const chart = [
       '{title: Test song}',

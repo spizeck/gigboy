@@ -96,6 +96,7 @@ export default function ChordDisplay({
           key={i}
           line={line}
           shapeTranspose={shapeTranspose}
+          tabTranspose={transpose}
           preferFlats={preferFlats}
           capo={capo}
           showChords={showChords}
@@ -144,6 +145,8 @@ const SECTION_TYPES = new Set(['verse', 'chorus', 'intro', 'bridge', 'pre_chorus
 interface LineRendererProps {
   line: ParsedLine;
   shapeTranspose: number;
+  /** Performance-key shift for exact tab frets; deliberately excludes personal capo. */
+  tabTranspose: number;
   preferFlats: boolean;
   capo: number;
   showChords: boolean;
@@ -160,6 +163,7 @@ interface LineRendererProps {
 function LineRenderer({
   line,
   shapeTranspose,
+  tabTranspose,
   preferFlats,
   capo,
   showChords,
@@ -178,14 +182,14 @@ function LineRenderer({
     return <div className="chord-line chord-line--empty" data-line-id={line.lineId} />;
   }
 
-  // Tabs keep their fret numbers with a capo: some would land behind it.
-  // Tabs and strumming patterns are for whoever plays the chords.
+  // Tabs are exact fret notation: personal capo does not shift them, only the band's
+  // performance-key transposition does. Strumming patterns use displayed chord shapes.
   if (line.type === 'tab') {
     if (!showChords) return null;
     return (
       <TabDisplay
         tabLines={line.tabLines ?? []}
-        transpose={shapeTranspose}
+        transpose={tabTranspose}
         bpm={bpm}
         timeSignature={timeSignature}
       />
@@ -218,6 +222,7 @@ function LineRenderer({
             key={j}
             line={subline}
             shapeTranspose={shapeTranspose}
+            tabTranspose={tabTranspose}
             preferFlats={preferFlats}
             capo={capo}
             showChords={showChords}

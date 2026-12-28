@@ -41,7 +41,7 @@ Above the chord sheet the song page has two parts:
 ### Transpose, capo and chord names
 
 - The **−** and **+** beside **Key** move every chord down or up a semitone, and the box shows the key you're in. Once you've moved it, **Original** under the box takes you back. The key is shared: everyone in the band sees the song in it. Viewers can't change it.
-- **My capo** shows the chord shapes you play with a capo on that fret. It is your own setting, remembered on every device, and changes nothing for your bandmates.
+- **My capo** shows the chord shapes you play with a capo on that fret. It is your own setting, remembered on every device, and changes nothing for your bandmates. Tabs keep their fret numbers.
 - An **Original chart capo** note by the title means the imported chord shapes were written for a capo on that fret. Gigboy uses both positions to show the right shapes: for a chart written at capo 1, you see those same shapes when **My capo** is 1, and shapes one semitone lower when you take your capo off. Set the original position when you edit the song.
 - Tapping a chord shows its diagram for your instrument: guitar, ukulele or piano. Pick yours, or none, under **Songs → Chord diagrams** in your [preferences](/help/account-and-data#preferences).
 - Chords are written as letters (C D E) or in solfège (Do Re Mi), as you choose under **Songs → Chord names** in your [preferences](/help/account-and-data#preferences).
