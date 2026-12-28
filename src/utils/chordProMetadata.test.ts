@@ -19,4 +19,11 @@ describe('stripExportedSongFieldMetadata', () => {
     expect(stripped).toContain('{copyright: © 2026 Example}');
     expect(stripped).toContain('[C]Lyric');
   });
+
+  it('preserves a distinct subtitle but removes one that exactly duplicates artist', () => {
+    expect(stripExportedSongFieldMetadata('{subtitle: Original Subtitle}', { artist: 'Artist' }))
+      .toBe('{subtitle: Original Subtitle}');
+    expect(stripExportedSongFieldMetadata('{subtitle: Artist}\n[C]Lyric', { artist: 'Artist' }))
+      .toBe('[C]Lyric');
+  });
 });
