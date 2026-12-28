@@ -598,6 +598,9 @@ const [tempo, setTempo] = useState(initialSong?.tempo !== undefined ? String(ini
           lyricist: base.lyricist.trim() || undefined,
         };
         const currentFields = { composer: song.composer, lyricist: song.lyricist };
+        // This programmatic reconciliation belongs to the writer edit that caused it; it is
+        // not a separate undo step that can restore the removed credit without restoring the field.
+        skipHistoryRef.current = true;
         setChordpro((current) => (current === valuesToSave.chordpro
           ? song.chordpro
           : reconcileWriterMetadata(current, currentFields, previousFields)));
