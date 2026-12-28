@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 interface Props {
   tabLines: string[];
   transpose?: number;
+  /** Pitch shift for playback when it differs from the written fret shift. */
+  playbackTranspose?: number;
   bpm?: number;
   timeSignature?: string;
   showPlayback?: boolean;
@@ -23,6 +25,7 @@ function extractLinePrefix(line: string): { prefix: string; content: string } {
 export default function TabDisplay({
   tabLines,
   transpose = 0,
+  playbackTranspose,
   bpm = 120,
   showPlayback = true,
   onEdit,
@@ -38,7 +41,7 @@ export default function TabDisplay({
   const playRef = useRef<() => Promise<void>>();
 
   const startOnce = useCallback(async () => {
-    const durationMs = await playTab(tabLines, bpm, transpose);
+    const durationMs = await playTab(tabLines, bpm, playbackTranspose ?? transpose);
     if (durationMs > 0) {
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
@@ -51,7 +54,7 @@ export default function TabDisplay({
     } else {
       setIsPlaying(false);
     }
-  }, [tabLines, transpose, bpm]);
+  }, [tabLines, transpose, playbackTranspose, bpm]);
 
   playRef.current = startOnce;
 

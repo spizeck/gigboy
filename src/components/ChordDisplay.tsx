@@ -97,6 +97,7 @@ export default function ChordDisplay({
           line={line}
           shapeTranspose={shapeTranspose}
           tabTranspose={transpose}
+          tabPlaybackTranspose={transpose + originalCapo}
           preferFlats={preferFlats}
           capo={capo}
           showChords={showChords}
@@ -147,6 +148,8 @@ interface LineRendererProps {
   shapeTranspose: number;
   /** Performance-key shift for exact tab frets; deliberately excludes personal capo. */
   tabTranspose: number;
+  /** Playback shift for capo-relative source tabs, before any personal-capo choice. */
+  tabPlaybackTranspose: number;
   preferFlats: boolean;
   capo: number;
   showChords: boolean;
@@ -164,6 +167,7 @@ function LineRenderer({
   line,
   shapeTranspose,
   tabTranspose,
+  tabPlaybackTranspose,
   preferFlats,
   capo,
   showChords,
@@ -182,14 +186,15 @@ function LineRenderer({
     return <div className="chord-line chord-line--empty" data-line-id={line.lineId} />;
   }
 
-  // Tabs are exact fret notation: personal capo does not shift them, only the band's
-  // performance-key transposition does. Strumming patterns use displayed chord shapes.
+  // Tabs keep their written fret numbers under personal capo changes. Playback adds the
+  // original chart capo because MIDI playback interprets fret zero as the open string.
   if (line.type === 'tab') {
     if (!showChords) return null;
     return (
       <TabDisplay
         tabLines={line.tabLines ?? []}
         transpose={tabTranspose}
+        playbackTranspose={tabPlaybackTranspose}
         bpm={bpm}
         timeSignature={timeSignature}
       />
@@ -223,6 +228,7 @@ function LineRenderer({
             line={subline}
             shapeTranspose={shapeTranspose}
             tabTranspose={tabTranspose}
+            tabPlaybackTranspose={tabPlaybackTranspose}
             preferFlats={preferFlats}
             capo={capo}
             showChords={showChords}
