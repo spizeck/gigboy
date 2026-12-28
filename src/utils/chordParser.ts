@@ -338,7 +338,7 @@ export function replaceChordOccurrence(
 }
 
 export function transposeChord(chord: string, semitones: number, preferFlats = false): string {
-  if (semitones === 0) return chord;
+  if (semitones === 0 && !preferFlats) return chord;
   // Match root note (e.g. "C", "D#", "Bb") and the rest (e.g. "m7", "maj", "/G")
   const match = chord.match(/^([A-G][#b♯♭]?)(.*?)(?:\/([A-G][#b♯♭]?))?$/);
   if (!match) return chord;

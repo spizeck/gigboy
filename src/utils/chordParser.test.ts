@@ -29,6 +29,7 @@ describe('transposeChord', () => {
   it('can prefer flat enharmonic spellings for flat keys', () => {
     expect(transposeChord('C', 1, true)).toBe('Db');
     expect(transposeChord('D/F#', 1, true)).toBe('Eb/G');
+    expect(transposeChord('C#/G#', 0, true)).toBe('Db/Ab');
   });
 });
 
@@ -94,7 +95,9 @@ describe('parseChordPro', () => {
   });
   it('canonicalizes standard metadata aliases', () => {
     expect(parseChordPro('{t: Song}\n{st: Artist}\n{k: Db}')).toMatchObject([
-      { directive: 'title' }, { directive: 'subtitle' }, { directive: 'key' },
+      { type: 'directive', directive: 'title', directiveValue: 'Song' },
+      { type: 'directive', directive: 'subtitle', directiveValue: 'Artist' },
+      { type: 'directive', directive: 'key', directiveValue: 'Db' },
     ]);
   });
   it('marks source comments separately from lyrics', () => {
@@ -113,7 +116,10 @@ describe('parseChordPro', () => {
   });
   it('leaves a chorus recall compact when no chorus has been defined', () => {
     const lines = parseChordPro('{chorus}\n[G]verse');
-    expect(expandChordProRepeats(lines)[0]).toMatchObject({ type: 'directive', directive: 'chorus' });
+    expect(expandChordProRepeats(lines)).toMatchObject([
+      { type: 'directive', directive: 'chorus' },
+      { type: 'chord-lyric' },
+    ]);
   });
   it('groups sections, keeping the label as written', () => {
     expect(parseChordPro('{start_of_verse: Verse One}\nla\n{end_of_verse}\nlast')).toMatchObject([
