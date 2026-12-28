@@ -535,7 +535,7 @@ export function parsePastedSong(text: string): ParsedImportResult {
   // Detect existing ChordPro: directive syntax OR properly formed inline chord markers.
   // Use INLINE_CHORD_MARKER_RE instead of /\[[A-G]/i to avoid false matches on
   // section labels like [Chorus] or [Bridge] that start with a letter in A–G.
-  const hasChordProMarkers = /\{\s*[a-z_]+\s*:/.test(input);
+  const hasChordProMarkers = /\{\s*[a-z_]+\s*:/i.test(input);
 
   const lines = input.split('\n');
   const meta = parseLeadingMetadata(lines);

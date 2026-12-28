@@ -416,6 +416,10 @@ describe('ChordPro attribution metadata', () => {
     expect(parsed.chordpro).not.toContain('{copyright:');
   });
 
+  it('recognizes an uppercase capo directive as ChordPro metadata', () => {
+    expect(parsePastedSong('{CAPO: 0}\n[C]Hello').capo).toBe(0);
+  });
+
   it('converts attribution at the end of a chart instead of rendering it as lyrics', () => {
     const parsed = parsePastedSong([
       'G   C',
@@ -427,5 +431,6 @@ describe('ChordPro attribution metadata', () => {
     expect(parsed.chordpro).toContain('{copyright: © 2026 Example Writer}');
     expect(parsed.chordpro).toContain('{ccli: 1234567}');
     expect(parsed.chordpro).not.toMatch(/^\s*Copyright/m);
+    expect(parsed.chordpro).not.toMatch(/^\s*CCLI Song/m);
   });
 });
