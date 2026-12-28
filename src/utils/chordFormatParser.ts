@@ -539,7 +539,7 @@ export function parsePastedSong(text: string): ParsedImportResult {
   const content = meta.content;
   const sourceMetadata = extractChordProMetadata(input);
 
-  // Treat directive-only or inline-chord input as existing ChordPro. If bare chord rows
+  // Treat directive-only input as existing ChordPro. If bare chord rows
   // are present, run the chord-row converter even when metadata directives are present:
   // pasted charts commonly mix `{capo: ...}` with chords written above the lyrics.
   const hasBareChordRows = lines.some((line) => lineLooksLikeChordRow(line));
