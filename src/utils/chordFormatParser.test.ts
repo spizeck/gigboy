@@ -337,6 +337,13 @@ describe('songwriter credits (composer / lyricist)', () => {
     expect(parsed.lyricist).toBe('John Roe');
   });
 
+
+  it('lets separate credits win when they follow a combined writer directive', () => {
+    const parsed = parsePastedSong('{writer: Combined Writer}\n{composer: Music Writer}\n{lyricist: Words Writer}\n[G]Hello');
+    expect(parsed.composer).toBe('Music Writer');
+    expect(parsed.lyricist).toBe('Words Writer');
+  });
+
   it('reads labelled credits above a chord sheet', () => {
     const parsed = parsePastedSong('Music by: Jane Doe\nLyrics by: John Roe\n\nG   C\nHello there');
     expect(parsed.composer).toBe('Jane Doe');

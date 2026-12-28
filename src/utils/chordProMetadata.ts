@@ -61,6 +61,8 @@ function assignTextMetadata(target: ChordProMetadata, name: string, value: strin
 /** Reads standard ChordPro metadata directives without disturbing the chart source. */
 export function extractChordProMetadata(text: string): ChordProMetadata {
   const metadata: ChordProMetadata = {};
+  let explicitComposer: string | undefined;
+  let explicitLyricist: string | undefined;
 
   for (const line of text.split('\n')) {
     const match = line.match(DIRECTIVE_RE);
@@ -76,6 +78,8 @@ export function extractChordProMetadata(text: string): ChordProMetadata {
     }
 
     name = ALIASES[name] ?? name;
+    if (name === 'composer' && value) explicitComposer ||= value;
+    if (name === 'lyricist' && value) explicitLyricist ||= value;
     assignTextMetadata(metadata, name, value);
 
     if (name === 'capo' && metadata.capo === undefined) {
@@ -86,6 +90,10 @@ export function extractChordProMetadata(text: string): ChordProMetadata {
       if (Number.isFinite(tempo)) metadata.tempo = tempo;
     }
   }
+
+  // Combined writer/author credits are fallbacks; explicit role directives win regardless of order.
+  if (explicitComposer) metadata.composer = explicitComposer;
+  if (explicitLyricist) metadata.lyricist = explicitLyricist;
 
   return metadata;
 }
