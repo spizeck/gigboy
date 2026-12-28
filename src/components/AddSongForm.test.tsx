@@ -219,4 +219,30 @@ describe('AddSongForm', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2), { timeout: 4000 });
     expect(onSave.mock.calls[1].map((song) => song?.title)).toEqual(['First', 'Second']);
   });
+
+  it('removes retained writer metadata when the writer field is cleared in edit mode', async () => {
+    const onSave = vi.fn().mockResolvedValue(null);
+    const initialSong: Song = {
+      id: 'song-1',
+      title: 'Existing Song',
+      composer: 'Removed Composer',
+      chordpro: '{composer: Removed Composer}\n[C]Existing',
+      language: 'en',
+      tags: [],
+    };
+    const router = createMemoryRouter(
+      [{ path: '/edit', element: <AddSongForm onSave={onSave} initialSong={initialSong} mode="edit" /> }],
+      { initialEntries: ['/edit'] },
+    );
+    render(<RouterProvider router={router} />);
+
+    fireEvent.change(screen.getByPlaceholderText('Composer'), { target: { value: '' } });
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled(), { timeout: 4000 });
+    const saved = onSave.mock.calls[0][0] as Song;
+    expect(saved.composer).toBeUndefined();
+    expect(saved.chordpro).not.toContain('Removed Composer');
+    expect(saved.chordpro).toContain('[C]Existing');
+  });
+
 });

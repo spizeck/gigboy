@@ -8,15 +8,15 @@ export function songAttributionLine(song: Song, t: TFunction, includeWriters = f
   const parts: string[] = [];
 
   if (includeWriters) {
-    // Song fields are authoritative once edited: do not resurrect cleared composer/lyricist
-    // credits from the retained source. Combined writer aliases are handled separately below.
-    const composer = song.composer;
-    const lyricist = song.lyricist;
+    const composer = song.composer ?? metadata.composer;
+    const lyricist = song.lyricist ?? metadata.lyricist;
     if (composer) parts.push(t('songView.musicBy', { name: composer }));
     if (lyricist) parts.push(t('songView.lyricsBy', { name: lyricist }));
   }
 
-  if (metadata.writer && metadata.writer !== song.composer && metadata.writer !== song.lyricist) parts.push(metadata.writer);
+  if (metadata.writer && metadata.writer !== song.composer && metadata.writer !== song.lyricist) {
+    parts.push(metadata.writer);
+  }
   if (metadata.arranger) parts.push(t('songView.arrangerCredit', { name: metadata.arranger }));
   if (metadata.album) parts.push(t('songView.albumCredit', { album: metadata.album }));
   if (metadata.year) parts.push(metadata.year);

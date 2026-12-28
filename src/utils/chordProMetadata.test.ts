@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stripExportedSongFieldMetadata } from './chordProMetadata';
+import { reconcileWriterMetadata, stripExportedSongFieldMetadata } from './chordProMetadata';
 
 describe('stripExportedSongFieldMetadata', () => {
   it('removes field-backed source metadata while preserving attribution and chart content', () => {
@@ -30,5 +30,19 @@ describe('stripExportedSongFieldMetadata', () => {
   it('removes a writer directive only when it duplicates current writer fields', () => {
     expect(stripExportedSongFieldMetadata('{writer: Writer}', { composer: 'Writer', lyricist: 'Writer' })).toBe('');
     expect(stripExportedSongFieldMetadata('{writer: Source Writer}', {})).toBe('{writer: Source Writer}');
+  });
+});
+
+
+describe('reconcileWriterMetadata', () => {
+  it('preserves exact writer source metadata when it already matches the fields', () => {
+    const source = '{writer: Shared Writer}\n[C]Hello';
+    expect(reconcileWriterMetadata(source, { composer: 'Shared Writer', lyricist: 'Shared Writer' })).toBe(source);
+  });
+
+  it('replaces writer metadata when writer fields are edited or cleared', () => {
+    expect(reconcileWriterMetadata('{writer: Old Writer}\n[C]Hello', { composer: 'New Composer' }))
+      .toBe('{composer: New Composer}\n[C]Hello');
+    expect(reconcileWriterMetadata('{writer: Old Writer}\n[C]Hello', {})).toBe('[C]Hello');
   });
 });

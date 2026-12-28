@@ -22,6 +22,7 @@ import StrumDisplay from './StrumDisplay';
 import { extractStrumBlocks, replaceNthStrumBlock, serializeStrumBar, uniqueChords, type StrumBlock } from '../utils/strumParser';
 import { parseSongMedia } from '../utils/songMedia';
 import { parseImportedSongFile, SONG_TEXT_IMPORT_ACCEPT } from '../utils/songImport';
+import { reconcileWriterMetadata } from '../utils/chordProMetadata';
 import { formatDuration, parseDuration } from '../utils/duration';
 import { useTranslation } from 'react-i18next';
 
@@ -305,12 +306,19 @@ const [tempo, setTempo] = useState(initialSong?.tempo !== undefined ? String(ini
   }
 
   const buildSong = useCallback((values: SongFormValues): Song => {
+    const composer = values.composer.trim() || undefined;
+    const lyricist = values.lyricist.trim() || undefined;
+    let chordpro = values.chordpro.trim();
+    if (initialSong && (composer !== initialSong.composer || lyricist !== initialSong.lyricist)) {
+      chordpro = reconcileWriterMetadata(chordpro, { composer, lyricist });
+    }
+
     return {
       id: initialSong?.id ?? newSongId,
       title: values.title.trim(),
       artist: values.artist.trim() || undefined,
-      composer: values.composer.trim() || undefined,
-      lyricist: values.lyricist.trim() || undefined,
+      composer,
+      lyricist,
       playbackUrl: values.playbackUrl.trim() || undefined,
       language: values.language.trim() || 'other',
       tags: values.tags.split(',').map((t) => t.trim()).filter(Boolean),
@@ -323,11 +331,11 @@ const [tempo, setTempo] = useState(initialSong?.tempo !== undefined ? String(ini
       timeSignature: values.timeSignature.trim() || undefined,
       date: values.date.trim() || undefined,
       durationSeconds: parseDuration(values.duration),
-      chordpro: values.chordpro.trim(),
+      chordpro,
       createdAt: initialSong?.createdAt ?? new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-  }, [initialSong?.id, initialSong?.createdAt, initialSong?.secondaryLanguages, newSongId]);
+  }, [initialSong, newSongId]);
 
   function applyParsedSong(rawText: string, source: 'manual' | 'paste') {
     const parsed = parsePastedSong(rawText);

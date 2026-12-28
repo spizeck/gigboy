@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
 import { songAttributionLine } from './songAttribution';
+import { reconcileWriterMetadata } from './chordProMetadata';
 import type { Song } from '../types';
 
 const t = ((key: string, options?: Record<string, string>) => `${key}:${options?.name ?? options?.album ?? options?.copyright ?? options?.ccli ?? ''}`) as unknown as TFunction;
@@ -21,13 +22,15 @@ describe('songAttributionLine', () => {
     expect(songAttributionLine(song, t)).not.toContain('songView.musicBy');
   });
 
-  it('does not resurrect cleared composer credits from retained canonical source metadata', () => {
+  it('does not print writer credits after an edit removes them from the source', () => {
+    const chordpro = reconcileWriterMetadata('{composer: Removed Composer}\n[C]Hello', {});
     const song = {
       title: 'Song',
       language: 'en',
-      chordpro: '{composer: Removed Composer}\n[C]Hello',
+      chordpro,
     } as Song;
 
+    expect(chordpro).not.toContain('Removed Composer');
     expect(songAttributionLine(song, t, true)).not.toContain('Removed Composer');
   });
 

@@ -105,6 +105,37 @@ function canonicalMetadataDirective(name: string, value: string): { name: string
     : { name, value };
 }
 
+const ALL_WRITER_METADATA_DIRECTIVES = new Set([
+  'composer', 'lyricist', 'songwriter', 'writer', 'writers', 'author',
+]);
+
+/**
+ * Rewrites writer metadata only after an editor intentionally changes the writer fields.
+ * Exact existing metadata is left untouched so imports retain their original source text.
+ */
+export function reconcileWriterMetadata(
+  text: string,
+  currentFields: { composer?: string; lyricist?: string },
+): string {
+  const metadata = extractChordProMetadata(text);
+  if (metadata.composer === currentFields.composer && metadata.lyricist === currentFields.lyricist) {
+    return text.trim();
+  }
+
+  const retainedLines = text.split('\n').filter((line) => {
+    const match = line.match(DIRECTIVE_RE);
+    if (!match) return true;
+    const directive = canonicalMetadataDirective(match[1].trim().toLowerCase(), (match[2] ?? '').trim());
+    return !ALL_WRITER_METADATA_DIRECTIVES.has(directive.name);
+  });
+  const directives = [
+    currentFields.composer ? `{composer: ${currentFields.composer}}` : '',
+    currentFields.lyricist ? `{lyricist: ${currentFields.lyricist}}` : '',
+  ].filter(Boolean);
+
+  return [...directives, ...retainedLines].join('\n').trim();
+}
+
 /** Removes directives whose values are authoritatively re-exported from Song fields. */
 export function stripExportedSongFieldMetadata(
   text: string,
