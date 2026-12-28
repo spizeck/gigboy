@@ -432,10 +432,12 @@ function parseAttributionDirective(line: string): string | null {
     return `{${name}: ${labeled[2].trim()}}`;
   }
 
-  // `(C) Lyric` is parenthesized-chord notation, not a copyright mark; accept (c) only
-  // when what follows looks like a copyright year/notice.
-  const copyright = trimmed.match(/^(?:copyright\s+)?((?:©\s*.+|\(c\)\s+(?=(?:\d|copyright\b)).+))$/i);
-  if (copyright) return `{copyright: ${copyright[1].trim()}}`;
+  // `(C) Lyric` is parenthesized-chord notation, not a copyright mark. An explicit
+  // Copyright label may use any notice text; a bare (c) notice needs a year to avoid that ambiguity.
+  const labeledCopyright = trimmed.match(/^copyright\s+((?:©\s*.+|\(c\)\s+.+))$/i);
+  if (labeledCopyright) return `{copyright: ${labeledCopyright[1].trim()}}`;
+  const bareCopyright = trimmed.match(/^((?:©\s*.+|\(c\)\s+(?=\d).+))$/i);
+  if (bareCopyright) return `{copyright: ${bareCopyright[1].trim()}}`;
 
   return null;
 }

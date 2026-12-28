@@ -416,6 +416,12 @@ describe('ChordPro attribution metadata', () => {
     expect(parsed.chordpro).not.toContain('{copyright:');
   });
 
+  it('preserves a labeled yearless copyright notice as attribution', () => {
+    const parsed = parsePastedSong('G   C\nHello there\nCopyright (c) Example Music');
+    expect(parsed.chordpro).toContain('{copyright: (c) Example Music}');
+    expect(parsed.chordpro).not.toMatch(/^\s*Copyright/m);
+  });
+
   it('recognizes an uppercase capo directive as ChordPro metadata', () => {
     expect(parsePastedSong('{CAPO: 0}\n[C]Hello').capo).toBe(0);
   });
