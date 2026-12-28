@@ -309,12 +309,12 @@ const [tempo, setTempo] = useState(initialSong?.tempo !== undefined ? String(ini
     const composer = values.composer.trim() || undefined;
     const lyricist = values.lyricist.trim() || undefined;
     let chordpro = values.chordpro.trim();
-    if (initialSong && (composer !== initialSong.composer || lyricist !== initialSong.lyricist)) {
-      chordpro = reconcileWriterMetadata(
-        chordpro,
-        { composer, lyricist },
-        { composer: initialSong.composer, lyricist: initialSong.lyricist },
-      );
+    const previousFields = {
+      composer: lastSavedValuesRef.current.composer.trim() || undefined,
+      lyricist: lastSavedValuesRef.current.lyricist.trim() || undefined,
+    };
+    if (composer !== previousFields.composer || lyricist !== previousFields.lyricist) {
+      chordpro = reconcileWriterMetadata(chordpro, { composer, lyricist }, previousFields);
     }
 
     return {
@@ -591,7 +591,9 @@ const [tempo, setTempo] = useState(initialSong?.tempo !== undefined ? String(ini
         onSongListChange?.(valuesToSave.songListId, base.songListId, song.id);
       }
 
-      const chordproWasReconciled = song.chordpro !== valuesToSave.chordpro;
+      const writerFieldsChanged = (valuesToSave.composer.trim() || undefined) !== (base.composer.trim() || undefined)
+        || (valuesToSave.lyricist.trim() || undefined) !== (base.lyricist.trim() || undefined);
+      const chordproWasReconciled = writerFieldsChanged && song.chordpro !== valuesToSave.chordpro.trim();
       if (chordproWasReconciled) {
         const previousFields = {
           composer: base.composer.trim() || undefined,

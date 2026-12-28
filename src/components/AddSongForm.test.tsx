@@ -246,4 +246,27 @@ describe('AddSongForm', () => {
     await waitFor(() => expect(screen.getByDisplayValue('[C]Existing')).toBeInTheDocument());
   });
 
+
+  it('does not delete trailing draft spaces when autosaving unrelated lyric edits', async () => {
+    const onSave = vi.fn().mockResolvedValue(null);
+    const initialSong: Song = {
+      id: 'song-1',
+      title: 'Existing Song',
+      chordpro: '[C]Existing',
+      language: 'en',
+      tags: [],
+    };
+    const router = createMemoryRouter(
+      [{ path: '/edit', element: <AddSongForm onSave={onSave} initialSong={initialSong} mode="edit" /> }],
+      { initialEntries: ['/edit'] },
+    );
+    const { container } = render(<RouterProvider router={router} />);
+    const chart = container.querySelector('textarea')!;
+
+    fireEvent.change(chart, { target: { value: '[C]Existing lyric ' } });
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled(), { timeout: 4000 });
+    expect((container.querySelector('textarea') as HTMLTextAreaElement).value).toBe('[C]Existing lyric ');
+  });
+
 });
