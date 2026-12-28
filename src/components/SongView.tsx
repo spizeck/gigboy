@@ -394,7 +394,11 @@ export default function SongView({ song, accentColor, bandId }: Props) {
     if (typeof song.tempo === 'number') lines.push(`{tempo: ${song.tempo}}`);
     if (song.timeSignature) lines.push(`{time: ${song.timeSignature}}`);
     lines.push('');
-    lines.push(stripExportedSongFieldMetadata(song.chordpro, { artist: song.artist }));
+    lines.push(stripExportedSongFieldMetadata(song.chordpro, {
+      artist: song.artist,
+      composer: song.composer,
+      lyricist: song.lyricist,
+    }));
     const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
     const slug = song.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'song';
     void saveBlob(blob, `${slug}.chordpro`);

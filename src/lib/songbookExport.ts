@@ -56,7 +56,12 @@ function songToChordPro(song: Song): string {
   if (typeof song.tempo === 'number') directives.push(`{tempo: ${song.tempo}}`);
   if (song.timeSignature) directives.push(`{time: ${song.timeSignature}}`);
 
-  return `${directives.join('\n')}\n\n${stripExportedSongFieldMetadata(song.chordpro, { artist: song.artist })}`;
+  const retainedSource = stripExportedSongFieldMetadata(song.chordpro, {
+    artist: song.artist,
+    composer: song.composer,
+    lyricist: song.lyricist,
+  });
+  return `${directives.join('\n')}\n\n${retainedSource}`;
 }
 
 function songListToManifest(list: SongList, songs: Song[]): string {

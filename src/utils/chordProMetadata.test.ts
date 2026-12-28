@@ -15,7 +15,7 @@ describe('stripExportedSongFieldMetadata', () => {
     expect(stripped).not.toContain('Old title');
     expect(stripped).not.toContain('Older title');
     expect(stripped).not.toContain('meta: key');
-    expect(stripped).not.toContain('Old Writer');
+    expect(stripped).toContain('{writer: Old Writer}');
     expect(stripped).toContain('{copyright: © 2026 Example}');
     expect(stripped).toContain('[C]Lyric');
   });
@@ -25,5 +25,10 @@ describe('stripExportedSongFieldMetadata', () => {
       .toBe('{subtitle: Original Subtitle}');
     expect(stripExportedSongFieldMetadata('{subtitle: Artist}\n[C]Lyric', { artist: 'Artist' }))
       .toBe('[C]Lyric');
+  });
+
+  it('removes a writer directive only when it duplicates current writer fields', () => {
+    expect(stripExportedSongFieldMetadata('{writer: Writer}', { composer: 'Writer', lyricist: 'Writer' })).toBe('');
+    expect(stripExportedSongFieldMetadata('{writer: Source Writer}', {})).toBe('{writer: Source Writer}');
   });
 });

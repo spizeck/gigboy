@@ -91,9 +91,10 @@ export function extractChordProMetadata(text: string): ChordProMetadata {
 }
 
 const EXPORTED_SONG_FIELD_DIRECTIVES = new Set([
-  'title', 'subtitle', 'artist', 'composer', 'lyricist', 'songwriter', 'writer', 'writers', 'author',
-  'key', 'capo', 'tempo', 'time',
+  'title', 'subtitle', 'artist', 'composer', 'lyricist', 'key', 'capo', 'tempo', 'time',
 ]);
+
+const WRITER_DIRECTIVES = new Set(['songwriter', 'writer', 'writers', 'author']);
 
 function canonicalMetadataDirective(name: string, value: string): { name: string; value: string } {
   if (name !== 'meta') return { name: ALIASES[name] ?? name, value };
@@ -107,7 +108,7 @@ function canonicalMetadataDirective(name: string, value: string): { name: string
 /** Removes directives whose values are authoritatively re-exported from Song fields. */
 export function stripExportedSongFieldMetadata(
   text: string,
-  currentFields: { artist?: string } = {},
+  currentFields: { artist?: string; composer?: string; lyricist?: string } = {},
 ): string {
   return text
     .split('\n')
@@ -119,6 +120,9 @@ export function stripExportedSongFieldMetadata(
       // the authoritative artist field; otherwise dropping it would lose chart information.
       if (directive.name === 'subtitle') {
         return !(currentFields.artist && directive.value === currentFields.artist);
+      }
+      if (WRITER_DIRECTIVES.has(directive.name)) {
+        return !(directive.value === currentFields.composer || directive.value === currentFields.lyricist);
       }
       return !EXPORTED_SONG_FIELD_DIRECTIVES.has(directive.name);
     })
