@@ -432,8 +432,9 @@ function parseAttributionDirective(line: string): string | null {
     return `{${name}: ${labeled[2].trim()}}`;
   }
 
-  // `(C)Lyric` is parenthesized-chord notation, not a copyright mark; require a space after (c).
-  const copyright = trimmed.match(/^(?:copyright\s+)?((?:©\s*.+|\(c\)\s+.+))$/i);
+  // `(C) Lyric` is parenthesized-chord notation, not a copyright mark; accept (c) only
+  // when what follows looks like a copyright year/notice.
+  const copyright = trimmed.match(/^(?:copyright\s+)?((?:©\s*.+|\(c\)\s+(?=(?:\d|copyright\b)).+))$/i);
   if (copyright) return `{copyright: ${copyright[1].trim()}}`;
 
   return null;
@@ -693,7 +694,7 @@ function parseChordPro(text: string): ParsedSong {
     composer: metadata.composer,
     lyricist: metadata.lyricist,
     key: metadata.key,
-    capo: metadata.capo || undefined,
+    capo: metadata.capo,
     tempo: metadata.tempo || undefined,
     // Keep the complete source. Rendering decides which metadata is shown in song fields.
     chordpro: text.trim(),

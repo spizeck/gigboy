@@ -405,6 +405,17 @@ describe('ChordPro attribution metadata', () => {
     expect(parsed.chordpro).toContain('{title: Song}');
   });
 
+  it('preserves an explicit zero capo directive', () => {
+    const parsed = parsePastedSong('{title: Song}\n{capo: 0}\n[C]Hello');
+    expect(parsed.capo).toBe(0);
+  });
+
+  it('does not mistake a spaced parenthesized chord for a copyright notice', () => {
+    const parsed = parsePastedSong('(C) Hello there\n(G) again');
+    expect(parsed.chordpro).toContain('[C] Hello there');
+    expect(parsed.chordpro).not.toContain('{copyright:');
+  });
+
   it('converts attribution at the end of a chart instead of rendering it as lyrics', () => {
     const parsed = parsePastedSong([
       'G   C',
