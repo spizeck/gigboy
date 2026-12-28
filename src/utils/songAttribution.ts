@@ -3,9 +3,16 @@ import type { Song } from '../types';
 import { extractChordProMetadata } from './chordProMetadata';
 
 /** Attribution kept in the ChordPro source and shown outside the performance chart. */
-export function songAttributionLine(song: Song, t: TFunction): string {
+export function songAttributionLine(song: Song, t: TFunction, includeWriters = false): string {
   const metadata = extractChordProMetadata(song.chordpro);
   const parts: string[] = [];
+
+  if (includeWriters) {
+    const composer = song.composer ?? metadata.composer;
+    const lyricist = song.lyricist ?? metadata.lyricist;
+    if (composer) parts.push(t('songView.musicBy', { name: composer }));
+    if (lyricist) parts.push(t('songView.lyricsBy', { name: lyricist }));
+  }
 
   if (metadata.arranger) parts.push(t('songView.arrangerCredit', { name: metadata.arranger }));
   if (metadata.album) parts.push(t('songView.albumCredit', { album: metadata.album }));

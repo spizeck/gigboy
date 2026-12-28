@@ -169,7 +169,7 @@ export default function BandSetlistPrintPage() {
         ) : (
           <div className="setlist-print-charts">
             {setlistSongs.map((song, index) => {
-              const attribution = songAttributionLine(song, t);
+              const attribution = songAttributionLine(song, t, true);
               return (
                 <article key={song.id} className="setlist-print-chart">
                   <header className="setlist-print-chart-header">
