@@ -86,3 +86,28 @@ export function extractChordProMetadata(text: string): ChordProMetadata {
 
   return metadata;
 }
+
+const EXPORTED_SONG_FIELD_DIRECTIVES = new Set([
+  'title', 'subtitle', 'artist', 'composer', 'lyricist', 'songwriter', 'writer', 'writers', 'author',
+  'key', 'capo', 'tempo', 'time',
+]);
+
+function canonicalMetadataName(name: string, value: string): string {
+  if (name !== 'meta') return ALIASES[name] ?? name;
+  const metaName = value.match(/^([A-Za-z_][A-Za-z0-9_]*)\s+/)?.[1]?.toLowerCase();
+  return metaName ? (ALIASES[metaName] ?? metaName) : name;
+}
+
+/** Removes directives whose values are authoritatively re-exported from Song fields. */
+export function stripExportedSongFieldMetadata(text: string): string {
+  return text
+    .split('\n')
+    .filter((line) => {
+      const match = line.match(DIRECTIVE_RE);
+      if (!match) return true;
+      const name = canonicalMetadataName(match[1].trim().toLowerCase(), (match[2] ?? '').trim());
+      return !EXPORTED_SONG_FIELD_DIRECTIVES.has(name);
+    })
+    .join('\n')
+    .trim();
+}

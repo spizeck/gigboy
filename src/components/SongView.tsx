@@ -35,6 +35,7 @@ import ChordIcon from './ChordIcon';
 import TuningFork from './TuningForkIcon';
 import { transposeChord, transposeKey, replaceChordOccurrence } from '../utils/chordParser';
 import { songAttributionLine } from '../utils/songAttribution';
+import { stripExportedSongFieldMetadata } from '../utils/chordProMetadata';
 import type { ChordNotation } from '../utils/chordParser';
 import { useBands } from '../context/BandsContext';
 import { useAuth } from '../context/AuthContext';
@@ -393,7 +394,7 @@ export default function SongView({ song, accentColor, bandId }: Props) {
     if (typeof song.tempo === 'number') lines.push(`{tempo: ${song.tempo}}`);
     if (song.timeSignature) lines.push(`{time: ${song.timeSignature}}`);
     lines.push('');
-    lines.push(song.chordpro);
+    lines.push(stripExportedSongFieldMetadata(song.chordpro));
     const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
     const slug = song.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'song';
     void saveBlob(blob, `${slug}.chordpro`);

@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import { stripExportedSongFieldMetadata } from './chordProMetadata';
+
+describe('stripExportedSongFieldMetadata', () => {
+  it('removes field-backed source metadata while preserving attribution and chart content', () => {
+    const stripped = stripExportedSongFieldMetadata([
+      '{title: Old title}',
+      '{t: Older title}',
+      '{meta: key D}',
+      '{writer: Old Writer}',
+      '{copyright: © 2026 Example}',
+      '[C]Lyric',
+    ].join('\n'));
+
+    expect(stripped).not.toContain('Old title');
+    expect(stripped).not.toContain('Older title');
+    expect(stripped).not.toContain('meta: key');
+    expect(stripped).not.toContain('Old Writer');
+    expect(stripped).toContain('{copyright: © 2026 Example}');
+    expect(stripped).toContain('[C]Lyric');
+  });
+});

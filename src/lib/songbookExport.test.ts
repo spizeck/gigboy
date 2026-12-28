@@ -110,6 +110,31 @@ describe('songbook export', () => {
     expect(await zip.file(`bands/demo-band/images/${images[0].filename}`)!.async('string')).toBe('/i2');
   });
 
+  it('exports current song fields once instead of repeating stale source metadata', async () => {
+    const song = {
+      id: 's1',
+      title: 'Current Title',
+      language: 'en',
+      key: 'C',
+      capo: 0,
+      composer: 'Current Composer',
+      chordpro: '{title: Old Title}\n{key: D}\n{capo: 2}\n{composer: Old Composer}\n{copyright: © 2026 Example}\n[C]Hello',
+    } as Song;
+    const zip = await unzip(await buildSongbookExportZip({ ...empty, bandSongsByBandId: { b1: [song] } }));
+    const exported = await zip.file('bands/demo-band/songs/current-title.cho')!.async('string');
+
+    expect(exported.match(/\{title:/g)).toHaveLength(1);
+    expect(exported).toContain('{title: Current Title}');
+    expect(exported).not.toContain('Old Title');
+    expect(exported.match(/\{key:/g)).toHaveLength(1);
+    expect(exported).toContain('{capo: 0}');
+    expect(exported).not.toContain('{capo: 2}');
+    expect(exported.match(/\{composer:/g)).toHaveLength(1);
+    expect(exported).toContain('{composer: Current Composer}');
+    expect(exported).not.toContain('Old Composer');
+    expect(exported).toContain('{copyright: © 2026 Example}');
+  });
+
   it('still exports a band that only has gigs', async () => {
     const zip = await unzip(
       await buildSongbookExportZip({ ...empty, bandSetlistsByBandId: {}, bandPressKitsByBandId: {}, bandToursByBandId: {} }),
