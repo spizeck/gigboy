@@ -455,7 +455,6 @@ function lineStartsContent(line: string): boolean {
   const trimmed = line.trim();
   if (!trimmed) return false;
   return trimmed.startsWith('{')
-    || trimmed.startsWith('#')
     || looksLikeSectionMarker(trimmed)
     || looksLikeTabLine(trimmed)
     || lineLooksLikeChordRow(trimmed)
@@ -648,7 +647,7 @@ export function parsePastedSong(text: string): ParsedImportResult {
       } else {
         // Only pair with the next line when it is actually lyrics — not another chord row,
         // a section label, a labeled row, tab, or a directive.
-        const nextIsLyrics = next.trim() !== '' && !lineStartsContent(next);
+        const nextIsLyrics = next.trim() !== '' && !next.trimStart().startsWith('#') && !lineStartsContent(next);
         const merged = mergeChordRowWithLyrics(current, nextIsLyrics ? next : '');
         if (merged.trim()) {
           out.push(merged);
