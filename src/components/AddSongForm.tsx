@@ -310,7 +310,11 @@ const [tempo, setTempo] = useState(initialSong?.tempo !== undefined ? String(ini
     const lyricist = values.lyricist.trim() || undefined;
     let chordpro = values.chordpro.trim();
     if (initialSong && (composer !== initialSong.composer || lyricist !== initialSong.lyricist)) {
-      chordpro = reconcileWriterMetadata(chordpro, { composer, lyricist });
+      chordpro = reconcileWriterMetadata(
+        chordpro,
+        { composer, lyricist },
+        { composer: initialSong.composer, lyricist: initialSong.lyricist },
+      );
     }
 
     return {
@@ -587,7 +591,18 @@ const [tempo, setTempo] = useState(initialSong?.tempo !== undefined ? String(ini
         onSongListChange?.(valuesToSave.songListId, base.songListId, song.id);
       }
 
-      markSaved(valuesToSave);
+      const chordproWasReconciled = song.chordpro !== valuesToSave.chordpro;
+      if (chordproWasReconciled) {
+        const previousFields = {
+          composer: base.composer.trim() || undefined,
+          lyricist: base.lyricist.trim() || undefined,
+        };
+        const currentFields = { composer: song.composer, lyricist: song.lyricist };
+        setChordpro((current) => (current === valuesToSave.chordpro
+          ? song.chordpro
+          : reconcileWriterMetadata(current, currentFields, previousFields)));
+      }
+      markSaved(chordproWasReconciled ? { ...valuesToSave, chordpro: song.chordpro } : valuesToSave);
       if (isNewest()) {
         setSaveState('saved');
         window.setTimeout(() => {

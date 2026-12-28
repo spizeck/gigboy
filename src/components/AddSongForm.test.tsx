@@ -243,6 +243,7 @@ describe('AddSongForm', () => {
     expect(saved.composer).toBeUndefined();
     expect(saved.chordpro).not.toContain('Removed Composer');
     expect(saved.chordpro).toContain('[C]Existing');
+    await waitFor(() => expect(screen.getByDisplayValue('[C]Existing')).toBeInTheDocument());
   });
 
 });

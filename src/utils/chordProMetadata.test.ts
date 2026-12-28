@@ -31,6 +31,18 @@ describe('stripExportedSongFieldMetadata', () => {
     expect(stripExportedSongFieldMetadata('{writer: Writer}', { composer: 'Writer', lyricist: 'Writer' })).toBe('');
     expect(stripExportedSongFieldMetadata('{writer: Source Writer}', {})).toBe('{writer: Source Writer}');
   });
+
+  it('preserves a distinct combined writer credit when separate writer fields change', () => {
+    const reconciled = reconcileWriterMetadata(
+      '{writer: Combined Writer}\n{composer: Old Composer}\n[C]Hello',
+      { composer: 'New Composer', lyricist: 'Existing Lyricist' },
+      { composer: 'Old Composer', lyricist: 'Existing Lyricist' },
+    );
+    expect(reconciled).toContain('{writer: Combined Writer}');
+    expect(reconciled).toContain('{composer: New Composer}');
+    expect(reconciled).not.toContain('Old Composer');
+  });
+
 });
 
 
@@ -41,8 +53,8 @@ describe('reconcileWriterMetadata', () => {
   });
 
   it('replaces writer metadata when writer fields are edited or cleared', () => {
-    expect(reconcileWriterMetadata('{writer: Old Writer}\n[C]Hello', { composer: 'New Composer' }))
+    expect(reconcileWriterMetadata('{writer: Old Writer}\n[C]Hello', { composer: 'New Composer' }, { composer: 'Old Writer', lyricist: 'Old Writer' }))
       .toBe('{composer: New Composer}\n[C]Hello');
-    expect(reconcileWriterMetadata('{writer: Old Writer}\n[C]Hello', {})).toBe('[C]Hello');
+    expect(reconcileWriterMetadata('{writer: Old Writer}\n[C]Hello', {}, { composer: 'Old Writer', lyricist: 'Old Writer' })).toBe('[C]Hello');
   });
 });

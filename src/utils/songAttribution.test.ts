@@ -23,7 +23,7 @@ describe('songAttributionLine', () => {
   });
 
   it('does not print writer credits after an edit removes them from the source', () => {
-    const chordpro = reconcileWriterMetadata('{composer: Removed Composer}\n[C]Hello', {});
+    const chordpro = reconcileWriterMetadata('{composer: Removed Composer}\n[C]Hello', {}, { composer: 'Removed Composer' });
     const song = {
       title: 'Song',
       language: 'en',

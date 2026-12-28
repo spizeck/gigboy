@@ -105,9 +105,6 @@ function canonicalMetadataDirective(name: string, value: string): { name: string
     : { name, value };
 }
 
-const ALL_WRITER_METADATA_DIRECTIVES = new Set([
-  'composer', 'lyricist', 'songwriter', 'writer', 'writers', 'author',
-]);
 
 /**
  * Rewrites writer metadata only after an editor intentionally changes the writer fields.
@@ -116,21 +113,54 @@ const ALL_WRITER_METADATA_DIRECTIVES = new Set([
 export function reconcileWriterMetadata(
   text: string,
   currentFields: { composer?: string; lyricist?: string },
+  previousFields: { composer?: string; lyricist?: string } = {},
 ): string {
-  const metadata = extractChordProMetadata(text);
-  if (metadata.composer === currentFields.composer && metadata.lyricist === currentFields.lyricist) {
-    return text.trim();
+  const retainedLines: string[] = [];
+  let hasComposer = false;
+  let hasLyricist = false;
+
+  for (const line of text.split('\n')) {
+    const match = line.match(DIRECTIVE_RE);
+    if (!match) {
+      retainedLines.push(line);
+      continue;
+    }
+
+    const directive = canonicalMetadataDirective(match[1].trim().toLowerCase(), (match[2] ?? '').trim());
+    if (directive.name === 'composer' || directive.name === 'lyricist') {
+      const currentValue = currentFields[directive.name];
+      if (directive.value === currentValue) {
+        if (directive.name === 'composer') hasComposer = true;
+        else hasLyricist = true;
+        retainedLines.push(line);
+      }
+      continue;
+    }
+
+    if (WRITER_DIRECTIVES.has(directive.name)) {
+      const satisfiesBoth = Boolean(
+        directive.value
+        && directive.value === currentFields.composer
+        && directive.value === currentFields.lyricist,
+      );
+      if (satisfiesBoth) {
+        hasComposer = true;
+        hasLyricist = true;
+        retainedLines.push(line);
+        continue;
+      }
+      const representedPreviousCredit = directive.value === previousFields.composer
+        || directive.value === previousFields.lyricist;
+      if (!representedPreviousCredit) retainedLines.push(line);
+      continue;
+    }
+
+    retainedLines.push(line);
   }
 
-  const retainedLines = text.split('\n').filter((line) => {
-    const match = line.match(DIRECTIVE_RE);
-    if (!match) return true;
-    const directive = canonicalMetadataDirective(match[1].trim().toLowerCase(), (match[2] ?? '').trim());
-    return !ALL_WRITER_METADATA_DIRECTIVES.has(directive.name);
-  });
   const directives = [
-    currentFields.composer ? `{composer: ${currentFields.composer}}` : '',
-    currentFields.lyricist ? `{lyricist: ${currentFields.lyricist}}` : '',
+    currentFields.composer && !hasComposer ? `{composer: ${currentFields.composer}}` : '',
+    currentFields.lyricist && !hasLyricist ? `{lyricist: ${currentFields.lyricist}}` : '',
   ].filter(Boolean);
 
   return [...directives, ...retainedLines].join('\n').trim();
