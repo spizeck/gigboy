@@ -20,4 +20,25 @@ describe('songAttributionLine', () => {
     expect(attribution).toContain('songView.lyricsBy:Lee Lyricist');
     expect(songAttributionLine(song, t)).not.toContain('songView.musicBy');
   });
+
+  it('does not resurrect cleared composer credits from retained canonical source metadata', () => {
+    const song = {
+      title: 'Song',
+      language: 'en',
+      chordpro: '{composer: Removed Composer}\n[C]Hello',
+    } as Song;
+
+    expect(songAttributionLine(song, t, true)).not.toContain('Removed Composer');
+  });
+
+  it('shows a source-only combined writer credit without requiring song fields', () => {
+    const song = {
+      title: 'Song',
+      language: 'en',
+      chordpro: '{writer: Source Writer}\n[C]Hello',
+    } as Song;
+
+    expect(songAttributionLine(song, t)).toContain('Source Writer');
+    expect(songAttributionLine(song, t, true)).toContain('Source Writer');
+  });
 });

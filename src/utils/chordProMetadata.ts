@@ -4,6 +4,8 @@ export interface ChordProMetadata {
   artist?: string;
   composer?: string;
   lyricist?: string;
+  /** Combined writer/author credit, when the source uses that instead of separate roles. */
+  writer?: string;
   arranger?: string;
   album?: string;
   copyright?: string;
@@ -46,6 +48,7 @@ function assignTextMetadata(target: ChordProMetadata, name: string, value: strin
     return;
   }
   if (name === 'songwriter' || name === 'writer' || name === 'writers' || name === 'author') {
+    target.writer ||= value;
     target.composer ||= value;
     target.lyricist ||= value;
     return;
