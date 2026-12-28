@@ -138,7 +138,8 @@ function assignLineIds(lines: ParsedLine[]): ParsedLine[] {
 
 const METADATA_DIRECTIVES = new Set([
   'key', 'capo', 'tempo', 'time', 'duration', 'meta', 'sorttitle',
-  'composer', 'lyricist', 'songwriter', 'arranger', 'album', 'copyright', 'ccli', 'year',
+  'composer', 'lyricist', 'songwriter', 'writer', 'writers', 'author', 'arranger', 'album',
+  'copyright', 'ccli', 'ccli_song', 'ccli_song_number', 'ccli_number', 'year',
 ]);
 
 const SECTION_TYPES = new Set(['verse', 'chorus', 'intro', 'bridge', 'pre_chorus', 'interlude', 'solo', 'outro']);

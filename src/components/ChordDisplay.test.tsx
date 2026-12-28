@@ -80,8 +80,9 @@ describe('ChordDisplay lyrics / chords visibility', () => {
     const chart = [
       '{title: Test song}',
       '{composer: Chris Composer}',
+      '{writer: Writer Example}',
       '{copyright: © 2026 Example}',
-      '{ccli: 1234567}',
+      '{ccli_song: 1234567}',
       '# Source comment',
       '[C]Lyric',
     ].join('\n');
@@ -89,8 +90,10 @@ describe('ChordDisplay lyrics / chords visibility', () => {
     expect(container.textContent).toContain('Lyric');
     expect(container.textContent).not.toContain('Source comment');
     expect(container.textContent).not.toContain('Chris Composer');
+    expect(container.textContent).not.toContain('Writer Example');
     expect(container.textContent).not.toContain('1234567');
     expect(container.textContent).not.toContain('Test song');
+    expect(container.querySelectorAll('.chord-line')).toHaveLength(1);
   });
 
   it('expands a defined chorus recall only when requested', () => {
