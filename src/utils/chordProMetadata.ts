@@ -183,7 +183,7 @@ export function stripExportedSongFieldMetadata(
         return !(currentFields.artist && directive.value === currentFields.artist);
       }
       if (WRITER_DIRECTIVES.has(directive.name)) {
-        return !(directive.value === currentFields.composer || directive.value === currentFields.lyricist);
+        return !(directive.value === currentFields.composer && directive.value === currentFields.lyricist);
       }
       return !EXPORTED_SONG_FIELD_DIRECTIVES.has(directive.name);
     })

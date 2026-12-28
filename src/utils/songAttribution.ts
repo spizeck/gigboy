@@ -14,7 +14,12 @@ export function songAttributionLine(song: Song, t: TFunction, includeWriters = f
     if (lyricist) parts.push(t('songView.lyricsBy', { name: lyricist }));
   }
 
-  if (metadata.writer && metadata.writer !== song.composer && metadata.writer !== song.lyricist) {
+  const writerMatchesBothFields = Boolean(
+    metadata.writer
+    && metadata.writer === song.composer
+    && metadata.writer === song.lyricist,
+  );
+  if (metadata.writer && !writerMatchesBothFields) {
     parts.push(metadata.writer);
   }
   if (metadata.arranger) parts.push(t('songView.arrangerCredit', { name: metadata.arranger }));

@@ -30,6 +30,7 @@ describe('stripExportedSongFieldMetadata', () => {
   it('removes a writer directive only when it duplicates current writer fields', () => {
     expect(stripExportedSongFieldMetadata('{writer: Writer}', { composer: 'Writer', lyricist: 'Writer' })).toBe('');
     expect(stripExportedSongFieldMetadata('{writer: Source Writer}', {})).toBe('{writer: Source Writer}');
+    expect(stripExportedSongFieldMetadata('{writer: Writer}', { composer: 'Writer', lyricist: 'Other' })).toBe('{writer: Writer}');
   });
 
   it('preserves a distinct combined writer credit when separate writer fields change', () => {
