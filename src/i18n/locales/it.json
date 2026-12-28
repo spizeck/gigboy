@@ -429,8 +429,8 @@
     "decreaseCapo": "Abbassa capotasto",
     "myCapoCaption": "Il mio capotasto",
     "capoOff": "No",
-    "capoNote": "Nota capotasto: {{capo}}",
-    "capoNoteHint": "Lo spartito è stato scritto con il capotasto a questo tasto. Questa nota non cambia nessun accordo.",
+    "capoNote": "Capotasto originale dello spartito: {{capo}}",
+    "capoNoteHint": "Le forme degli accordi di questo spartito sono state scritte per il capotasto a questo tasto. Questo non cambia da solo la tonalità reale.",
     "increaseCapo": "Alza capotasto",
     "openConcertMode": "Apri in modalità concerto",
     "hideTuner": "Nascondi accordatore",
@@ -495,7 +495,11 @@
     "updatedFromFileWarnings_many": "Aggiornato da {{file}} con {{count}} avvisi.",
     "semitones_many": "{{value}} semitoni",
     "musicBy": "Musica: {{name}}",
-    "lyricsBy": "Testo: {{name}}"
+    "lyricsBy": "Testo: {{name}}",
+    "arrangerCredit": "Arrangiamento: {{name}}",
+    "albumCredit": "Album: {{album}}",
+    "copyrightCredit": "Copyright {{copyright}}",
+    "ccliCredit": "CCLI {{ccli}}"
   },
   "songForm": {
     "discardConfirm": "Scartare questo brano?",
@@ -550,7 +554,7 @@
     "transposeDown": "Trasponi giù per la band",
     "transposeUp": "Trasponi su per la band",
     "keyInvalid": "“{{key}}” non è una tonalità. Usa una nota da A a G (o H), con # o b e m per minore, come G, Bb o F#m.",
-    "capoNote": "Nota capotasto",
+    "capoNote": "Capotasto originale dello spartito",
     "bandSeesIn": "La band la vede in {{key}}.",
     "bandSeesUp_one": "La band la vede {{count}} semitono sopra.",
     "bandSeesUp_other": "La band la vede {{count}} semitoni sopra.",

@@ -112,7 +112,7 @@ function mimeFromImageExtension(fileName: string): string {
   return `image/${ext || 'jpeg'}`;
 }
 
-const EXPORT_HEADER_LINE = /^\{(title|artist|key|capo|tempo|time):.*\}$/;
+const EXPORT_HEADER_LINE = /^\{(title|artist|composer|lyricist|key|capo|tempo|time):.*\}$/;
 
 /** Undoes songToChordPro in lib/songbookExport: drops the directive block it puts above the chart. */
 function stripExportHeader(raw: string): string {

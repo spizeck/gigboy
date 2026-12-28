@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convertChordNotation, lineHasChords, parseChordPro, replaceChordOccurrence, transposeChord, transposeKey } from './chordParser';
+import { convertChordNotation, expandChordProRepeats, lineHasChords, parseChordPro, replaceChordOccurrence, transposeChord, transposeKey } from './chordParser';
 
 describe('transposeChord', () => {
   it.each([
@@ -26,6 +26,11 @@ describe('transposeChord', () => {
     expect(transposeChord(chord, semitones)).toBe(expected));
 
   it('leaves a chord as written when nothing is transposed', () => expect(transposeChord('B♭', 0)).toBe('B♭'));
+  it('can prefer flat enharmonic spellings for flat keys', () => {
+    expect(transposeChord('C', 1, true)).toBe('Db');
+    expect(transposeChord('D/F#', 1, true)).toBe('Eb/G');
+    expect(transposeChord('C#/G#', 0, true)).toBe('Db/Ab');
+  });
 });
 
 describe('transposeKey', () => {
@@ -86,6 +91,34 @@ describe('parseChordPro', () => {
   it('reads directives with and without a value', () => {
     expect(parseChordPro('{Title: Danny Boy}\n{hold}')).toMatchObject([
       { type: 'directive', directive: 'title', directiveValue: 'Danny Boy' }, { type: 'directive', directive: 'hold' },
+    ]);
+  });
+  it('canonicalizes standard metadata aliases', () => {
+    expect(parseChordPro('{t: Song}\n{st: Artist}\n{k: Db}')).toMatchObject([
+      { type: 'directive', directive: 'title', directiveValue: 'Song' },
+      { type: 'directive', directive: 'subtitle', directiveValue: 'Artist' },
+      { type: 'directive', directive: 'key', directiveValue: 'Db' },
+    ]);
+  });
+  it('marks source comments separately from lyrics', () => {
+    expect(parseChordPro('# Source comment\nLyric').map((line) => line.type)).toEqual(['comment', 'chord-lyric']);
+  });
+  it('expands the preceding chorus for a standard chorus recall', () => {
+    const lines = parseChordPro('{start_of_chorus: Chorus 1}\n[C]again\n{end_of_chorus}\n[G]verse\n{chorus: Final chorus}');
+    const expanded = expandChordProRepeats(lines);
+    expect(expanded).toHaveLength(3);
+    expect(expanded[2]).toMatchObject({
+      type: 'section',
+      sectionType: 'chorus',
+      sectionLabel: 'Final chorus',
+      sectionLines: [{ type: 'chord-lyric', segments: [{ chord: 'C', lyric: 'again' }] }],
+    });
+  });
+  it('leaves a chorus recall compact when no chorus has been defined', () => {
+    const lines = parseChordPro('{chorus}\n[G]verse');
+    expect(expandChordProRepeats(lines)).toMatchObject([
+      { type: 'directive', directive: 'chorus' },
+      { type: 'chord-lyric' },
     ]);
   });
   it('groups sections, keeping the label as written', () => {

@@ -12,8 +12,11 @@ interface Props {
   label?: string;
   /** Chords from the song, offered as the chord the pattern is played over. */
   chords?: string[];
+  /** Semitone shift already needed to turn stored chords into the displayed shapes. */
   transpose?: number;
-  /** Fret of the player's capo: chords are offered as shapes, and sound that much higher. */
+  /** Prefer flat enharmonic spellings for the displayed chord names. */
+  preferFlats?: boolean;
+  /** Fret of the player's capo: playback sounds the displayed shapes that much higher. */
   capo?: number;
   bpm?: number;
   timeSignature?: string;
@@ -67,6 +70,7 @@ export default function StrumDisplay({
   label,
   chords = [],
   transpose = 0,
+  preferFlats = false,
   capo = 0,
   bpm = DEFAULT_BPM,
   timeSignature,
@@ -77,11 +81,11 @@ export default function StrumDisplay({
   const bars = useMemo(() => parseStrumLines(strumLines).bars, [strumLines]);
   const beatsPerBar = useMemo(() => parseBeatsPerBar(timeSignature), [timeSignature]);
 
-  // Chords are shown/played at the song's current transposition. Playback applies the
-  // transposition to the chord name, so the voicing (and its fingering) matches the diagrams.
+  // Chords are shown as the shapes the player fingers. Playback applies the player's capo,
+  // so the voicing (and its fingering) matches the diagrams while the pitch sounds correctly.
   const options = useMemo(
-    () => Array.from(new Set(chords.map((c) => transposeChord(c, transpose - capo)))).filter((c) => guitarVoicing(c)),
-    [chords, transpose, capo],
+    () => Array.from(new Set(chords.map((c) => transposeChord(c, transpose, preferFlats)))).filter((c) => guitarVoicing(c)),
+    [chords, transpose, preferFlats],
   );
   const [chosen, setChosen] = useState<string | null>(null);
   const chord = chosen && options.includes(chosen) ? chosen : options[0] ?? 'C';

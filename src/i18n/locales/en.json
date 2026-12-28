@@ -601,8 +601,8 @@
     "decreaseCapo": "Decrease capo",
     "myCapoCaption": "My capo",
     "capoOff": "Off",
-    "capoNote": "Capo note: {{capo}}",
-    "capoNoteHint": "The chart was written with a capo on this fret. This note doesn't change any chords.",
+    "capoNote": "Original chart capo: {{capo}}",
+    "capoNoteHint": "The chord shapes in this chart were written for a capo on this fret. It does not change the sounding key by itself.",
     "increaseCapo": "Increase capo",
     "openConcertMode": "Open in concert mode",
     "hideTuner": "Hide tuner",
@@ -665,7 +665,11 @@
     "hideTempo": "Hide tempo",
     "closeTempo": "Close tempo",
     "musicBy": "Music: {{name}}",
-    "lyricsBy": "Lyrics: {{name}}"
+    "lyricsBy": "Lyrics: {{name}}",
+    "arrangerCredit": "Arranged by {{name}}",
+    "albumCredit": "Album: {{album}}",
+    "copyrightCredit": "Copyright {{copyright}}",
+    "ccliCredit": "CCLI {{ccli}}"
   },
   "songForm": {
     "discardConfirm": "Discard this song?",
@@ -720,7 +724,7 @@
     "transposeDown": "Transpose down for the band",
     "transposeUp": "Transpose up for the band",
     "keyInvalid": "“{{key}}” isn't a key — use a note A–G (or H), with # or b and m for minor, like G, Bb or F#m.",
-    "capoNote": "Capo note",
+    "capoNote": "Original chart capo",
     "bandSeesIn": "The band sees it in {{key}}.",
     "bandSeesUp_one": "The band sees it up {{count}} semitone.",
     "bandSeesUp_other": "The band sees it up {{count}} semitones.",

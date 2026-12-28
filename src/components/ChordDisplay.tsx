@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { parseChordPro, lineHasChords, transposeChord, convertChordNotation } from '../utils/chordParser';
+import { parseChordPro, expandChordProRepeats, lineHasChords, transposeChord, transposeKey, convertChordNotation } from '../utils/chordParser';
 import type { ChordNotation } from '../utils/chordParser';
 import type { ParsedLine } from '../types';
 import type { DiagramInstrument } from './ChordDiagram';
@@ -28,8 +28,14 @@ interface Props {
   chordpro: string;
   /** Semitones the band has moved the song by. */
   transpose?: number;
+  /** Original sounding key, used only to choose readable enharmonic chord spellings. */
+  songKey?: string;
+  /** Fret the imported chart's chord shapes were written for. */
+  originalCapo?: number;
   /** Fret this member's capo is on: chords are shown as the shapes played above it. */
   capo?: number;
+  /** Expand standard unambiguous ChordPro section recalls for performance views. */
+  expandRepeats?: boolean;
   showChords?: boolean;
   /**
    * Show the lyrics. Off leaves a chord chart: each line's chords in a row, with lines that
@@ -58,7 +64,10 @@ interface Props {
 export default function ChordDisplay({
   chordpro,
   transpose = 0,
+  songKey,
+  originalCapo = 0,
   capo = 0,
+  expandRepeats = false,
   showChords = true,
   showLyrics: showLyricsProp = true,
   notation = 'anglo',
@@ -68,7 +77,14 @@ export default function ChordDisplay({
   pinnedLineIds,
   hideMetaDirectives = false,
 }: Props) {
-  const lines = useMemo(() => assignLineIds(parseChordPro(chordpro)), [chordpro]);
+  const lines = useMemo(
+    () => assignLineIds(expandRepeats ? expandChordProRepeats(parseChordPro(chordpro)) : parseChordPro(chordpro)),
+    [chordpro, expandRepeats],
+  );
+  const shapeTranspose = transpose + originalCapo - capo;
+  // The original capo cancels out of the displayed shape *key* because the stored chart was
+  // written that many semitones below the sounding key; use it only for the stored-chord shift.
+  const preferFlats = Boolean(songKey && /[b♭]/.test(transposeKey(songKey, transpose - capo)));
   const strumChords = useMemo(() => uniqueChords(chordpro), [chordpro]);
   const showLyrics = showLyricsProp || !showChords;
   const modeClass = !showLyrics ? ' chord-display--chords-only' : !showChords ? ' chord-display--lyrics-only' : '';
@@ -79,7 +95,10 @@ export default function ChordDisplay({
         <LineRenderer
           key={i}
           line={line}
-          transpose={transpose}
+          shapeTranspose={shapeTranspose}
+          tabTranspose={transpose}
+          tabPlaybackTranspose={transpose + originalCapo}
+          preferFlats={preferFlats}
           capo={capo}
           showChords={showChords}
           showLyrics={showLyrics}
@@ -117,13 +136,22 @@ function assignLineIds(lines: ParsedLine[]): ParsedLine[] {
   return assign(lines);
 }
 
-const METADATA_DIRECTIVES = new Set(['key', 'capo', 'tempo', 'time', 'duration']);
+const METADATA_DIRECTIVES = new Set([
+  'key', 'capo', 'tempo', 'time', 'duration', 'meta', 'sorttitle',
+  'composer', 'lyricist', 'songwriter', 'writer', 'writers', 'author', 'arranger', 'album',
+  'copyright', 'ccli', 'ccli_song', 'ccli_song_number', 'ccli_number', 'year',
+]);
 
 const SECTION_TYPES = new Set(['verse', 'chorus', 'intro', 'bridge', 'pre_chorus', 'interlude', 'solo', 'outro']);
 
 interface LineRendererProps {
   line: ParsedLine;
-  transpose: number;
+  shapeTranspose: number;
+  /** Performance-key shift for exact tab frets; deliberately excludes personal capo. */
+  tabTranspose: number;
+  /** Playback shift for capo-relative source tabs, before any personal-capo choice. */
+  tabPlaybackTranspose: number;
+  preferFlats: boolean;
   capo: number;
   showChords: boolean;
   showLyrics: boolean;
@@ -138,7 +166,10 @@ interface LineRendererProps {
 
 function LineRenderer({
   line,
-  transpose,
+  shapeTranspose,
+  tabTranspose,
+  tabPlaybackTranspose,
+  preferFlats,
   capo,
   showChords,
   showLyrics,
@@ -151,18 +182,20 @@ function LineRenderer({
   hideMetaDirectives,
 }: LineRendererProps) {
   const { t } = useTranslation();
+  if (line.type === 'comment') return null;
   if (line.type === 'empty') {
     return <div className="chord-line chord-line--empty" data-line-id={line.lineId} />;
   }
 
-  // Tabs keep their fret numbers with a capo: some would land behind it.
-  // Tabs and strumming patterns are for whoever plays the chords.
+  // Tabs keep their written fret numbers under personal capo changes. Playback adds the
+  // original chart capo because MIDI playback interprets fret zero as the open string.
   if (line.type === 'tab') {
     if (!showChords) return null;
     return (
       <TabDisplay
         tabLines={line.tabLines ?? []}
-        transpose={transpose}
+        transpose={tabTranspose}
+        playbackTranspose={tabPlaybackTranspose}
         bpm={bpm}
         timeSignature={timeSignature}
       />
@@ -176,7 +209,8 @@ function LineRenderer({
         strumLines={line.strumLines ?? []}
         label={line.strumLabel}
         chords={strumChords}
-        transpose={transpose}
+        transpose={shapeTranspose}
+        preferFlats={preferFlats}
         capo={capo}
         bpm={bpm}
         timeSignature={timeSignature}
@@ -193,7 +227,10 @@ function LineRenderer({
           <LineRenderer
             key={j}
             line={subline}
-            transpose={transpose}
+            shapeTranspose={shapeTranspose}
+            tabTranspose={tabTranspose}
+            tabPlaybackTranspose={tabPlaybackTranspose}
+            preferFlats={preferFlats}
             capo={capo}
             showChords={showChords}
             showLyrics={showLyrics}
@@ -284,16 +321,16 @@ function LineRenderer({
                         className="chord-name-btn"
                         onClick={(e) => {
                           const el = e.currentTarget as HTMLElement;
-                          onChordClick(transposeChord(seg.chord, transpose - capo), el.getBoundingClientRect(), el, {
+                          onChordClick(transposeChord(seg.chord, shapeTranspose, preferFlats), el.getBoundingClientRect(), el, {
                             sourceLine: line.sourceLine ?? -1,
                             occurrenceIndex,
                           });
                         }}
                       >
-                        {convertChordNotation(transposeChord(seg.chord, transpose - capo), notation)}
+                        {convertChordNotation(transposeChord(seg.chord, shapeTranspose, preferFlats), notation)}
                       </button>
                     ) : (
-                      convertChordNotation(transposeChord(seg.chord, transpose - capo), notation)
+                      convertChordNotation(transposeChord(seg.chord, shapeTranspose, preferFlats), notation)
                     )
                   ) : (
                     <>&nbsp;</>

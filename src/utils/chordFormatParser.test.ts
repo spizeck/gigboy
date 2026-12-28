@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parsePastedSong } from './chordFormatParser';
+import { extractChordProMetadata } from './chordProMetadata';
 
 describe('parsePastedSong', () => {
   it('parses Ultimate Guitar chord and tab markup', () => {
@@ -336,6 +337,13 @@ describe('songwriter credits (composer / lyricist)', () => {
     expect(parsed.lyricist).toBe('John Roe');
   });
 
+
+  it('lets separate credits win when they follow a combined writer directive', () => {
+    const parsed = parsePastedSong('{writer: Combined Writer}\n{composer: Music Writer}\n{lyricist: Words Writer}\n[G]Hello');
+    expect(parsed.composer).toBe('Music Writer');
+    expect(parsed.lyricist).toBe('Words Writer');
+  });
+
   it('reads labelled credits above a chord sheet', () => {
     const parsed = parsePastedSong('Music by: Jane Doe\nLyrics by: John Roe\n\nG   C\nHello there');
     expect(parsed.composer).toBe('Jane Doe');
@@ -348,5 +356,123 @@ describe('songwriter credits (composer / lyricist)', () => {
     const parsed = parsePastedSong('Written by: Jane Doe\n\nG   C\nHello there');
     expect(parsed.composer).toBe('Jane Doe');
     expect(parsed.lyricist).toBe('Jane Doe');
+  });
+
+  it('reads songwriter directives and short ChordPro metadata aliases', () => {
+    const parsed = parsePastedSong('{t: Song}\n{st: Artist Name}\n{songwriter: Jane Doe}\n[G]Hello');
+    expect(parsed.title).toBe('Song');
+    expect(parsed.artist).toBe('Artist Name');
+    expect(parsed.composer).toBe('Jane Doe');
+    expect(parsed.lyricist).toBe('Jane Doe');
+  });
+});
+
+describe('ChordPro attribution metadata', () => {
+  it('extracts album, copyright, CCLI, arranger and generic meta fields', () => {
+    const metadata = extractChordProMetadata([
+      '{album: Hymns}',
+      '{copyright: © 2026 Example Writer}',
+      '{ccli: 1234567}',
+      '{arranger: Alex Arranger}',
+      '{meta: year 2026}',
+      '[C]Hello',
+    ].join('\n'));
+    expect(metadata).toMatchObject({
+      album: 'Hymns',
+      copyright: '© 2026 Example Writer',
+      ccli: '1234567',
+      arranger: 'Alex Arranger',
+      year: '2026',
+    });
+  });
+
+  it('preserves pasted copyright, CCLI and album lines as ChordPro directives', () => {
+    const parsed = parsePastedSong([
+      'Copyright © 2026 Example Writer',
+      'CCLI Song # 1234567',
+      'Album: Hymns',
+      '',
+      'G   C',
+      'Hello there',
+    ].join('\n'));
+    expect(parsed.chordpro).toContain('{copyright: © 2026 Example Writer}');
+    expect(parsed.chordpro).toContain('{ccli: 1234567}');
+    expect(parsed.chordpro).toContain('{album: Hymns}');
+    expect(parsed.chordpro).toContain('[G]Hell[C]o there');
+  });
+
+  it('converts leading attribution before existing ChordPro directives', () => {
+    const parsed = parsePastedSong([
+      'Copyright © 2026 Example Writer',
+      '{title: Song}',
+      '{key: C}',
+      '[C]Hello',
+    ].join('\n'));
+    expect(parsed.chordpro).toContain('{copyright: © 2026 Example Writer}');
+    expect(parsed.chordpro).toContain('{title: Song}');
+  });
+
+  it('preserves an explicit zero capo directive', () => {
+    const parsed = parsePastedSong('{title: Song}\n{capo: 0}\n[C]Hello');
+    expect(parsed.capo).toBe(0);
+  });
+
+  it('does not mistake a spaced parenthesized chord for a copyright notice', () => {
+    const parsed = parsePastedSong('(C) Hello there\n(G) again');
+    expect(parsed.chordpro).toContain('[C] Hello there');
+    expect(parsed.chordpro).not.toContain('{copyright:');
+  });
+
+  it('preserves a labeled yearless copyright notice as attribution', () => {
+    const parsed = parsePastedSong('G   C\nHello there\nCopyright (c) Example Music');
+    expect(parsed.chordpro).toContain('{copyright: (c) Example Music}');
+    expect(parsed.chordpro).not.toMatch(/^\s*Copyright/m);
+  });
+
+  it('recognizes an uppercase capo directive as ChordPro metadata', () => {
+    expect(parsePastedSong('{CAPO: 0}\n[C]Hello').capo).toBe(0);
+  });
+
+  it('converts chord rows even when the paste starts with a capo directive', () => {
+    const parsed = parsePastedSong('{CAPO: 2}\nC       G\nHello there');
+    expect(parsed.capo).toBe(2);
+    expect(parsed.chordpro).toContain('[C]Hello th[G]ere');
+  });
+
+
+  it('preserves strum strokes and source comments in mixed directive chord-row charts', () => {
+    const parsed = parsePastedSong([
+      '{CAPO: 2}',
+      '{start_of_strum}',
+      'D D D D',
+      '{end_of_strum}',
+      'C       G',
+      '# source note',
+    ].join('\n'));
+
+    expect(parsed.chordpro).toContain('D D D D');
+    expect(parsed.chordpro).not.toContain('[D]');
+    expect(parsed.chordpro).toContain('\n# source note');
+    expect(parsed.chordpro).not.toContain('[C]#');
+  });
+
+  it('keeps title and subtitle artist metadata in mixed directive chord-row charts', () => {
+    const parsed = parsePastedSong('{title: Mixed Song}\n{subtitle: Subtitle Artist}\nC       G\nHello there');
+    expect(parsed.title).toBe('Mixed Song');
+    expect(parsed.artist).toBe('Subtitle Artist');
+  });
+
+  it('converts attribution at the end of a chart instead of rendering it as lyrics', () => {
+    const parsed = parsePastedSong([
+      'G   C',
+      'Hello there',
+      '',
+      'Copyright © 2026 Example Writer',
+      'CCLI Song # 1234567',
+    ].join('\n'));
+    expect(parsed.chordpro).toContain('{copyright: © 2026 Example Writer}');
+    expect(parsed.chordpro).toContain('{ccli: 1234567}');
+    expect(parsed.chordpro).not.toMatch(/^\s*Copyright/m);
+    expect(parsed.chordpro).not.toMatch(/^\s*CCLI Song/m);
   });
 });

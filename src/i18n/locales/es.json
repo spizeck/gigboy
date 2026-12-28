@@ -429,8 +429,8 @@
     "decreaseCapo": "Bajar cejilla",
     "myCapoCaption": "Mi cejilla",
     "capoOff": "No",
-    "capoNote": "Nota de cejilla: {{capo}}",
-    "capoNoteHint": "La hoja se escribió con cejilla en este traste. Esta nota no cambia ningún acorde.",
+    "capoNote": "Cejilla original de la cifra: {{capo}}",
+    "capoNoteHint": "Las formas de acordes de esta cifra se escribieron para una cejilla en este traste. Esto no cambia la tonalidad real por sí mismo.",
     "increaseCapo": "Subir cejilla",
     "openConcertMode": "Abrir en modo concierto",
     "hideTuner": "Ocultar afinador",
@@ -495,7 +495,11 @@
     "updatedFromFileWarnings_many": "Actualizada desde {{file}} con {{count}} advertencias.",
     "semitones_many": "{{value}} semitonos",
     "musicBy": "Música: {{name}}",
-    "lyricsBy": "Letra: {{name}}"
+    "lyricsBy": "Letra: {{name}}",
+    "arrangerCredit": "Arreglo: {{name}}",
+    "albumCredit": "Álbum: {{album}}",
+    "copyrightCredit": "Copyright {{copyright}}",
+    "ccliCredit": "CCLI {{ccli}}"
   },
   "songForm": {
     "discardConfirm": "¿Descartar esta canción?",
@@ -550,7 +554,7 @@
     "transposeDown": "Transportar hacia abajo para la banda",
     "transposeUp": "Transportar hacia arriba para la banda",
     "keyInvalid": "“{{key}}” no es una tonalidad. Usa una nota de A a G (o H), con # o b y m para menor, como G, Bb o F#m.",
-    "capoNote": "Nota de cejilla",
+    "capoNote": "Cejilla original de la cifra",
     "bandSeesIn": "La banda la ve en {{key}}.",
     "bandSeesUp_one": "La banda la ve {{count}} semitono más arriba.",
     "bandSeesUp_other": "La banda la ve {{count}} semitonos más arriba.",

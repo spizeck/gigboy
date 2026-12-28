@@ -33,7 +33,9 @@ import VisualMetronome from './VisualMetronome';
 import VisualTuner from './VisualTuner';
 import ChordIcon from './ChordIcon';
 import TuningFork from './TuningForkIcon';
-import { transposeChord, replaceChordOccurrence } from '../utils/chordParser';
+import { transposeChord, transposeKey, replaceChordOccurrence } from '../utils/chordParser';
+import { songAttributionLine } from '../utils/songAttribution';
+import { stripExportedSongFieldMetadata } from '../utils/chordProMetadata';
 import type { ChordNotation } from '../utils/chordParser';
 import { useBands } from '../context/BandsContext';
 import { useAuth } from '../context/AuthContext';
@@ -118,6 +120,7 @@ export default function SongView({ song, accentColor, bandId }: Props) {
   // The key is the band's: moving it here moves it for everyone. The capo is this member's
   // own, and turns the chords into the shapes they play above it.
   const transpose = song.preferredTranspose ?? 0;
+  const attributionLine = useMemo(() => songAttributionLine(song, t), [song, t]);
   const [capo, saveCapo] = useMyCapo(bandId, song.id);
   async function setTranspose(next: number) {
     const err = await saveBandSongTranspose(bandId, song.id, next);
@@ -242,7 +245,7 @@ export default function SongView({ song, accentColor, bandId }: Props) {
     async (newChordName: string, frets: number[]) => {
       if (!activeChord || !chordInstrument || chordInstrument === 'piano') return;
       await chordVoicings.save(chordInstrument, newChordName, frets);
-      const rawNewChord = transposeChord(newChordName, capo - transpose);
+      const rawNewChord = transposeChord(newChordName, capo - transpose - (song.capo ?? 0));
       const nextChordpro = replaceChordOccurrence(
         song.chordpro,
         activeChord.occurrence.sourceLine,
@@ -280,7 +283,7 @@ export default function SongView({ song, accentColor, bandId }: Props) {
   // Close the chord diagram when the key or capo changes so it can't show a stale chord name
   useEffect(() => {
     setActiveChord(null);
-  }, [transpose, capo]);
+  }, [transpose, capo, song.capo]);
 
   async function handleRename() {
     const nextTitle = await showPromptToast(t('songView.renameSong'), {
@@ -391,7 +394,11 @@ export default function SongView({ song, accentColor, bandId }: Props) {
     if (typeof song.tempo === 'number') lines.push(`{tempo: ${song.tempo}}`);
     if (song.timeSignature) lines.push(`{time: ${song.timeSignature}}`);
     lines.push('');
-    lines.push(song.chordpro);
+    lines.push(stripExportedSongFieldMetadata(song.chordpro, {
+      artist: song.artist,
+      composer: song.composer,
+      lyricist: song.lyricist,
+    }));
     const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
     const slug = song.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'song';
     void saveBlob(blob, `${slug}.chordpro`);
@@ -434,6 +441,7 @@ export default function SongView({ song, accentColor, bandId }: Props) {
                   ].filter(Boolean).join(' · ')}
             </p>
           )}
+          {attributionLine && <p className="song-view-attribution">{attributionLine}</p>}
           <div className="song-view-badges">
             <LanguageBadge size="sm" code={song.language} />
             {song.secondaryLanguages?.map((l) => <LanguageBadge size="sm" key={l} code={l} />)}
@@ -545,7 +553,7 @@ export default function SongView({ song, accentColor, bandId }: Props) {
                     <span className="key-stepper-value" aria-live="polite">
                       <b>
                         {song.key
-                          ? transposeChord(song.key.replace(/^H/i, 'B'), transpose)
+                          ? transposeKey(song.key, transpose)
                           : transpose === 0 ? '0' : `${transpose > 0 ? '+' : '−'}${Math.abs(transpose)}`}
                         {song.key && transpose !== 0 && (
                           <i>{`${transpose > 0 ? '+' : '−'}${Math.abs(transpose)}`}</i>
@@ -887,12 +895,15 @@ export default function SongView({ song, accentColor, bandId }: Props) {
           <ChordDisplay
             chordpro={song.chordpro}
             transpose={transpose}
+            songKey={song.key}
+            originalCapo={song.capo ?? 0}
             capo={capo}
             notation={chordNotation}
             timeSignature={song.timeSignature}
             instrument={chordInstrument ?? undefined}
             onChordClick={!showNotes && chordInstrument ? handleChordClick : undefined}
             pinnedLineIds={pinnedLineIds}
+            hideMetaDirectives
           />
           {user && (
             <SongTextNotesOverlay

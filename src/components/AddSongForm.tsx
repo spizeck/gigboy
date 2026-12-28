@@ -14,7 +14,7 @@ import TabDisplay from './TabDisplay';
 import TabSequencerModal from './TabSequencerModal';
 import { LANGUAGE_NAMES } from '../utils/languages';
 import { parsePastedSong } from '../utils/chordFormatParser';
-import { transposeChord } from '../utils/chordParser';
+import { transposeKey } from '../utils/chordParser';
 import { normalizeKey } from '../utils/songFilters';
 import { extractTabBlocks, replaceNthTabBlock } from '../utils/tabParser';
 import StrumEditorModal from './StrumEditorModal';
@@ -22,6 +22,7 @@ import StrumDisplay from './StrumDisplay';
 import { extractStrumBlocks, replaceNthStrumBlock, serializeStrumBar, uniqueChords, type StrumBlock } from '../utils/strumParser';
 import { parseSongMedia } from '../utils/songMedia';
 import { parseImportedSongFile, SONG_TEXT_IMPORT_ACCEPT } from '../utils/songImport';
+import { reconcileWriterMetadata } from '../utils/chordProMetadata';
 import { formatDuration, parseDuration } from '../utils/duration';
 import { useTranslation } from 'react-i18next';
 
@@ -68,7 +69,7 @@ type SongFormValues = {
   key: string;
   /** Semitones the band sees the song moved by (`preferredTranspose`). */
   transpose: number;
-  /** Note that the chart was written with a capo on this fret; changes no chords. */
+  /** Fret the stored chart's chord shapes were written for. */
   capo: string;
   tempo: string;
   timeSignature: string;
@@ -305,12 +306,23 @@ const [tempo, setTempo] = useState(initialSong?.tempo !== undefined ? String(ini
   }
 
   const buildSong = useCallback((values: SongFormValues): Song => {
+    const composer = values.composer.trim() || undefined;
+    const lyricist = values.lyricist.trim() || undefined;
+    let chordpro = values.chordpro.trim();
+    const previousFields = {
+      composer: lastSavedValuesRef.current.composer.trim() || undefined,
+      lyricist: lastSavedValuesRef.current.lyricist.trim() || undefined,
+    };
+    if (composer !== previousFields.composer || lyricist !== previousFields.lyricist) {
+      chordpro = reconcileWriterMetadata(chordpro, { composer, lyricist }, previousFields);
+    }
+
     return {
       id: initialSong?.id ?? newSongId,
       title: values.title.trim(),
       artist: values.artist.trim() || undefined,
-      composer: values.composer.trim() || undefined,
-      lyricist: values.lyricist.trim() || undefined,
+      composer,
+      lyricist,
       playbackUrl: values.playbackUrl.trim() || undefined,
       language: values.language.trim() || 'other',
       tags: values.tags.split(',').map((t) => t.trim()).filter(Boolean),
@@ -323,11 +335,11 @@ const [tempo, setTempo] = useState(initialSong?.tempo !== undefined ? String(ini
       timeSignature: values.timeSignature.trim() || undefined,
       date: values.date.trim() || undefined,
       durationSeconds: parseDuration(values.duration),
-      chordpro: values.chordpro.trim(),
+      chordpro,
       createdAt: initialSong?.createdAt ?? new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-  }, [initialSong?.id, initialSong?.createdAt, initialSong?.secondaryLanguages, newSongId]);
+  }, [initialSong, newSongId]);
 
   function applyParsedSong(rawText: string, source: 'manual' | 'paste') {
     const parsed = parsePastedSong(rawText);
@@ -336,6 +348,7 @@ const [tempo, setTempo] = useState(initialSong?.tempo !== undefined ? String(ini
     if (parsed.composer) setComposer(parsed.composer);
     if (parsed.lyricist) setLyricist(parsed.lyricist);
     if (parsed.key) setKey(parsed.key);
+    if (typeof parsed.capo === 'number') setCapo(parsed.capo > 0 ? String(parsed.capo) : '');
     if (typeof parsed.tempo === 'number') setTempo(String(parsed.tempo));
     setChordpro(parsed.chordpro);
     setParseWarnings(parsed.warnings);
@@ -578,7 +591,23 @@ const [tempo, setTempo] = useState(initialSong?.tempo !== undefined ? String(ini
         onSongListChange?.(valuesToSave.songListId, base.songListId, song.id);
       }
 
-      markSaved(valuesToSave);
+      const writerFieldsChanged = (valuesToSave.composer.trim() || undefined) !== (base.composer.trim() || undefined)
+        || (valuesToSave.lyricist.trim() || undefined) !== (base.lyricist.trim() || undefined);
+      const chordproWasReconciled = writerFieldsChanged && song.chordpro !== valuesToSave.chordpro.trim();
+      if (chordproWasReconciled) {
+        const previousFields = {
+          composer: base.composer.trim() || undefined,
+          lyricist: base.lyricist.trim() || undefined,
+        };
+        const currentFields = { composer: song.composer, lyricist: song.lyricist };
+        // This programmatic reconciliation belongs to the writer edit that caused it; it is
+        // not a separate undo step that can restore the removed credit without restoring the field.
+        skipHistoryRef.current = true;
+        setChordpro((current) => (current === valuesToSave.chordpro
+          ? song.chordpro
+          : reconcileWriterMetadata(current, currentFields, previousFields)));
+      }
+      markSaved(chordproWasReconciled ? { ...valuesToSave, chordpro: song.chordpro } : valuesToSave);
       if (isNewest()) {
         setSaveState('saved');
         window.setTimeout(() => {
@@ -817,7 +846,7 @@ const [tempo, setTempo] = useState(initialSong?.tempo !== undefined ? String(ini
                   {transpose !== 0 && (
                     <p className="form-hint">
                       {hintKey
-                        ? t('songForm.bandSeesIn', { key: transposeChord(hintKey, transpose) })
+                        ? t('songForm.bandSeesIn', { key: transposeKey(hintKey, transpose) })
                         : t(transpose > 0 ? 'songForm.bandSeesUp' : 'songForm.bandSeesDown', { count: Math.abs(transpose) })}
                     </p>
                   )}

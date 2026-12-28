@@ -423,8 +423,8 @@
     "decreaseCapo": "Sænk capo",
     "myCapoCaption": "Min capo",
     "capoOff": "Fra",
-    "capoNote": "Capo-note: {{capo}}",
-    "capoNoteHint": "Arket er skrevet med capo på dette bånd. Noten ændrer ingen akkorder.",
+    "capoNote": "Oprindelig capo for arket: {{capo}}",
+    "capoNoteHint": "Akkordformerne i dette ark blev skrevet til capo på dette bånd. Det ændrer ikke den klingende toneart i sig selv.",
     "increaseCapo": "Hæv capo",
     "openConcertMode": "Åbn i koncerttilstand",
     "hideTuner": "Skjul stemmeapparat",
@@ -487,7 +487,11 @@
     "hideTempo": "Skjul tempo",
     "closeTempo": "Luk tempo",
     "musicBy": "Musik: {{name}}",
-    "lyricsBy": "Tekst: {{name}}"
+    "lyricsBy": "Tekst: {{name}}",
+    "arrangerCredit": "Arrangeret af {{name}}",
+    "albumCredit": "Album: {{album}}",
+    "copyrightCredit": "Copyright {{copyright}}",
+    "ccliCredit": "CCLI {{ccli}}"
   },
   "songForm": {
     "discardConfirm": "Kassér denne sang?",
@@ -542,7 +546,7 @@
     "transposeDown": "Transponér ned for bandet",
     "transposeUp": "Transponér op for bandet",
     "keyInvalid": "\"{{key}}\" er ikke en toneart. Brug en tone fra A til G (eller H) med # eller b og m for mol, som G, Bb eller F#m.",
-    "capoNote": "Capo-note",
+    "capoNote": "Oprindelig capo for arket",
     "bandSeesIn": "Bandet ser den i {{key}}.",
     "bandSeesUp_one": "Bandet ser den {{count}} halvtone op.",
     "bandSeesUp_other": "Bandet ser den {{count}} halvtoner op.",

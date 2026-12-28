@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import type { Band, Gig, InputList, PressKit, Setlist, Song, SongList, Tour } from '../types';
+import { stripExportedSongFieldMetadata } from '../utils/chordProMetadata';
 import { isBreakId } from './setlistBreaks';
 import type { SongRecording } from './songRecordings';
 import { extensionFromImageMimeType, riderAsText, sanitizeFileName } from './pressKitZip';
@@ -48,12 +49,19 @@ function songToChordPro(song: Song): string {
   const directives: string[] = [];
   directives.push(`{title: ${song.title}}`);
   if (song.artist) directives.push(`{artist: ${song.artist}}`);
+  if (song.composer) directives.push(`{composer: ${song.composer}}`);
+  if (song.lyricist) directives.push(`{lyricist: ${song.lyricist}}`);
   if (song.key) directives.push(`{key: ${song.key}}`);
   if (typeof song.capo === 'number') directives.push(`{capo: ${song.capo}}`);
   if (typeof song.tempo === 'number') directives.push(`{tempo: ${song.tempo}}`);
   if (song.timeSignature) directives.push(`{time: ${song.timeSignature}}`);
 
-  return `${directives.join('\n')}\n\n${song.chordpro}`;
+  const retainedSource = stripExportedSongFieldMetadata(song.chordpro, {
+    artist: song.artist,
+    composer: song.composer,
+    lyricist: song.lyricist,
+  });
+  return `${directives.join('\n')}\n\n${retainedSource}`;
 }
 
 function songListToManifest(list: SongList, songs: Song[]): string {
