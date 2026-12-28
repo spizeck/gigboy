@@ -44,4 +44,19 @@ describe('songAttributionLine', () => {
     expect(songAttributionLine(song, t)).toContain('Source Writer');
     expect(songAttributionLine(song, t, true)).toContain('Source Writer');
   });
+
+  it('does not use a combined writer credit as a blank separate role in print', () => {
+    const song = {
+      title: 'Song',
+      language: 'en',
+      lyricist: 'Existing Lyricist',
+      chordpro: '{writer: Combined Writer}\n[C]Hello',
+    } as Song;
+
+    const attribution = songAttributionLine(song, t, true);
+    expect(attribution).toContain('Combined Writer');
+    expect(attribution).not.toContain('songView.musicBy:Combined Writer');
+    expect(attribution).toContain('songView.lyricsBy:Existing Lyricist');
+  });
+
 });

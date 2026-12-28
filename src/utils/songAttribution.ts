@@ -8,8 +8,10 @@ export function songAttributionLine(song: Song, t: TFunction, includeWriters = f
   const parts: string[] = [];
 
   if (includeWriters) {
-    const composer = song.composer ?? metadata.composer;
-    const lyricist = song.lyricist ?? metadata.lyricist;
+    // Writer aliases are a combined credit, not evidence for either separate role when that
+    // role is blank. Fall back only to distinct canonical composer/lyricist metadata here.
+    const composer = song.composer ?? (metadata.composer === metadata.writer ? undefined : metadata.composer);
+    const lyricist = song.lyricist ?? (metadata.lyricist === metadata.writer ? undefined : metadata.lyricist);
     if (composer) parts.push(t('songView.musicBy', { name: composer }));
     if (lyricist) parts.push(t('songView.lyricsBy', { name: lyricist }));
   }
