@@ -455,6 +455,7 @@ function lineStartsContent(line: string): boolean {
   const trimmed = line.trim();
   if (!trimmed) return false;
   return trimmed.startsWith('{')
+    || trimmed.startsWith('#')
     || looksLikeSectionMarker(trimmed)
     || looksLikeTabLine(trimmed)
     || lineLooksLikeChordRow(trimmed)
@@ -565,18 +566,30 @@ export function parsePastedSong(text: string): ParsedImportResult {
   const out: string[] = [];
   let openSection: string | null = null; // currently open verse/chorus/bridge type
   // Inside a tab block that preprocessing already made from UG's [tab]…[/tab]: copy it as-is,
-  // so its staff lines aren't wrapped in a second tab block.
+  // so its staff lines aren't wrapped in a second tab block. Strum blocks likewise contain
+  // pattern strokes (D/U), not chord rows.
   let inExplicitTab = false;
+  let inExplicitStrum = false;
 
   for (let i = 0; i < content.length; i += 1) {
     const current = content[i] ?? '';
     const next = i + 1 < content.length ? content[i + 1] ?? '' : '';
 
     const directive = current.trim();
+    if (/^\{start_of_strum(?::[^}]*)?\}$/i.test(directive)) inExplicitStrum = true;
+    if (inExplicitStrum) {
+      out.push(current.trimEnd());
+      if (/^\{end_of_strum\}$/i.test(directive)) inExplicitStrum = false;
+      continue;
+    }
     if (directive === '{start_of_tab}') inExplicitTab = true;
     if (inExplicitTab) {
       out.push(current.trimEnd());
       if (directive === '{end_of_tab}') inExplicitTab = false;
+      continue;
+    }
+    if (directive.startsWith('#')) {
+      out.push(current.trimEnd());
       continue;
     }
 
@@ -674,7 +687,8 @@ export function parsePastedSong(text: string): ParsedImportResult {
     .join('\n');
 
   return {
-    artist: meta.artist ?? sourceMetadata.artist,
+    title: sourceMetadata.title,
+    artist: meta.artist ?? sourceMetadata.artist ?? sourceMetadata.subtitle,
     composer: meta.composer ?? sourceMetadata.composer,
     lyricist: meta.lyricist ?? sourceMetadata.lyricist,
     key: meta.key ?? sourceMetadata.key,

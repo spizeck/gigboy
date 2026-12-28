@@ -432,6 +432,29 @@ describe('ChordPro attribution metadata', () => {
     expect(parsed.chordpro).toContain('[C]Hello th[G]ere');
   });
 
+
+  it('preserves strum strokes and source comments in mixed directive chord-row charts', () => {
+    const parsed = parsePastedSong([
+      '{CAPO: 2}',
+      '{start_of_strum}',
+      'D D D D',
+      '{end_of_strum}',
+      'C       G',
+      '# source note',
+    ].join('\n'));
+
+    expect(parsed.chordpro).toContain('D D D D');
+    expect(parsed.chordpro).not.toContain('[D]');
+    expect(parsed.chordpro).toContain('\n# source note');
+    expect(parsed.chordpro).not.toContain('[C]#');
+  });
+
+  it('keeps title and subtitle artist metadata in mixed directive chord-row charts', () => {
+    const parsed = parsePastedSong('{title: Mixed Song}\n{subtitle: Subtitle Artist}\nC       G\nHello there');
+    expect(parsed.title).toBe('Mixed Song');
+    expect(parsed.artist).toBe('Subtitle Artist');
+  });
+
   it('converts attribution at the end of a chart instead of rendering it as lyrics', () => {
     const parsed = parsePastedSong([
       'G   C',
