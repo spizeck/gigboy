@@ -24,6 +24,17 @@ describe('planSongImports', () => {
     expect(planned[2].duplicateOfImportKey).toBe(planned[1].key);
   });
 
+  it('keeps replacement targeting stable when the library already has duplicate copies', () => {
+    const existing = [
+      { id: 'first-copy', title: 'One', artist: 'Artist', chordpro: '[G]first' } as Song,
+      { id: 'second-copy', title: 'One', artist: 'Artist', chordpro: '[G]second' } as Song,
+    ];
+
+    const planned = planSongImports([{ name: 'one.cho', draft: draft('One', 'artist') }], existing);
+
+    expect(planned[0].existing?.id).toBe('first-copy');
+  });
+
   it('plans a repeated large import as duplicate skips instead of new copies', () => {
     const count = 1200;
     const existing = Array.from({ length: count }, (_, index) => ({

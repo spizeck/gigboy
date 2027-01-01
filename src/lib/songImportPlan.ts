@@ -23,7 +23,11 @@ export interface PlannedSongImport extends ExpandedSongImport {
  */
 export function planSongImports(items: ExpandedSongImport[], existingSongs: Song[]): PlannedSongImport[] {
   const planned: PlannedSongImport[] = [];
-  const existingByKey = new Map(existingSongs.map((song) => [sameSongKey(song), song]));
+  const existingByKey = new Map<string, Song>();
+  for (const song of existingSongs) {
+    const key = sameSongKey(song);
+    if (!existingByKey.has(key)) existingByKey.set(key, song);
+  }
   const plannedByKey = new Map<string, PlannedSongImport>();
 
   items.forEach((item, index) => {
