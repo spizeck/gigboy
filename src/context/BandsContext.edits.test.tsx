@@ -174,6 +174,20 @@ describe('adding', () => {
     await run(() => api.addSongToBandLibrary('band-1', { id: 'new', title: 'New', language: 'en', chordpro: '' }));
     expect(api.bandSongsByBandId['band-1']).toHaveLength(2);
   });
+
+  it('can defer per-song cache updates during a bulk import', async () => {
+    server.rows.songs = [{ id: 'old', title: 'Old', chordpro: '', sortOrder: 0 }];
+    await ready();
+    server.lists = [];
+
+    expect(await run(() => api.addSongToBandLibrary('band-1', { id: 'new', title: 'New', language: 'en', chordpro: '' }, { deferCache: true }))).toBeNull();
+    expect(api.bandSongsByBandId['band-1'].map((song) => song.id)).toEqual(['old']);
+    expect(server.rows.songs.map((song) => song.id)).toEqual(['old', 'new']);
+    expect(server.lists).toEqual([]);
+
+    await act(async () => { await api.refreshBandSongs('band-1'); });
+    expect(api.bandSongsByBandId['band-1'].map((song) => song.id)).toEqual(['old', 'new']);
+  });
 });
 
 describe('deleting', () => {

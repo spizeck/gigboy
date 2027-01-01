@@ -13120,6 +13120,21 @@ input.stageplot-legend-number:focus {
   white-space: nowrap;
   border: 0;
 }
+.song-import-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md);
+  margin-bottom: var(--space-sm);
+}
+.song-import-pagination span {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.song-import-pagination .btn {
+  padding-inline: var(--space-sm);
+}
 .song-import-items {
   list-style: none;
   margin: 0;

@@ -1839,7 +1839,9 @@
     "fileTooLarge": "This file is larger than {{limit}}.",
     "archiveTooLarge": "This archive is larger than {{limit}}.",
     "archiveHasTooManyFiles": "This archive has more than {{count}} song files.",
+    "archiveHasTooManyEntries": "This archive has more than {{count}} files.",
     "archiveContentsTooLarge": "The song files in this archive are larger than {{limit}}.",
+    "unsafeArchivePath": "This archive contains an unsafe file path.",
     "anotherReplacementTargetsSong": "Another selected file is already replacing this song."
   },
   "inviteQr": {
@@ -1963,7 +1965,13 @@
       "addCopy": "Add copy"
     },
     "noSongsFound": "No readable songs were found in the selected files.",
+    "reviewPages": "Review pages",
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "reviewPage": "Page {{page}} of {{pages}}",
     "importing": "Importing…",
+    "readingProgress": "Reading files {{done}} of {{total}}…",
+    "importingProgress": "Importing songs {{done}} of {{total}}…",
     "importSelected_one": "Import {{count}} song",
     "importSelected_other": "Import {{count}} songs",
     "summary": {
@@ -1996,7 +2004,7 @@
       },
       "songbook19": {
         "name": "Songbook19",
-        "description": "Free individual ChordPro files plus large Word/PDF books. No verified bulk ChordPro archive."
+        "description": "Free individual ChordPro files plus large Word/PDF books. Use Download Individual Files → SONGBOOK LITE → CHORDPRO FILES for the bulk ZIP."
       },
       "chordie": {
         "name": "Chordie",

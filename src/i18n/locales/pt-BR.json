@@ -1703,7 +1703,9 @@
     "fileTooLarge": "Este arquivo é maior que {{limit}}.",
     "archiveTooLarge": "Este arquivo compactado é maior que {{limit}}.",
     "archiveHasTooManyFiles": "Este arquivo compactado tem mais de {{count}} arquivos de música.",
+    "archiveHasTooManyEntries": "Este arquivo compactado tem mais de {{count}} arquivos.",
     "archiveContentsTooLarge": "Os arquivos de música neste arquivo compactado são maiores que {{limit}}.",
+    "unsafeArchivePath": "Este arquivo compactado contém um caminho de arquivo inseguro.",
     "anotherReplacementTargetsSong": "Outro arquivo selecionado já está substituindo esta música."
   },
   "bandErrors": {
@@ -2013,7 +2015,13 @@
     "keyValue": "Tom {{key}}",
     "actionFor": "Ação de importação para {{title}}",
     "noSongsFound": "Nenhuma música legível foi encontrada nos arquivos selecionados.",
+    "reviewPages": "Páginas de revisão",
+    "previousPage": "Anterior",
+    "nextPage": "Próxima",
+    "reviewPage": "Página {{page}} de {{pages}}",
     "importing": "Importando…",
+    "readingProgress": "Lendo arquivos {{done}} de {{total}}…",
+    "importingProgress": "Importando músicas {{done}} de {{total}}…",
     "importSelected_one": "Importar {{count}} música",
     "importSelected_other": "Importar {{count}} músicas",
     "importSelected_many": "Importar {{count}} músicas",
@@ -2059,7 +2067,7 @@
       },
       "songbook19": {
         "name": "Songbook19",
-        "description": "Arquivos ChordPro individuais gratuitos, além de grandes livros Word/PDF. Nenhum arquivo ChordPro em massa verificado."
+        "description": "Arquivos ChordPro individuais gratuitos, além de grandes livros Word/PDF. Use Download Individual Files → SONGBOOK LITE → CHORDPRO FILES para o ZIP completo."
       },
       "chordie": {
         "name": "Chordie",
