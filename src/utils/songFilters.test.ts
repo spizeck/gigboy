@@ -88,6 +88,7 @@ describe('chord discovery filters', () => {
     expect(extractSongChords(chart)).toEqual(['C', 'G7', 'Am', 'C/G']);
     expect(extractSongChords('[Verse]\n[Bbmaj7]x')).toEqual(['Bbmaj7']);
     expect(extractSongChords('{comment: try [F#] here}\n# [G] note\n[C]hi')).toEqual(['C']);
+    expect(extractSongChords('{chorus} [G]oh')).toEqual(['G']);
   });
 
   it('filters by transparent unique-chord-count buckets', () => {

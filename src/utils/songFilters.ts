@@ -97,7 +97,10 @@ export function extractSongChords(chordpro: string | undefined): string[] {
   // Full-line directives and source comments can mention chords in brackets without those
   // chords being played in the chart (for example "{comment: try [F#] here}").
   const playableLines = (chordpro ?? '').split('\n')
-    .filter((line) => !/^\s*(?:\{[^}]*\}|#)/.test(line))
+    .filter((line) => {
+      const trimmed = line.trim();
+      return !trimmed.startsWith('#') && !/^\{[^}]*\}$/.test(trimmed);
+    })
     .join('\n');
   for (const match of playableLines.matchAll(/\[([^\]]+)\]/g)) {
     const chord = normalizeExtractedChord(match[1]);
