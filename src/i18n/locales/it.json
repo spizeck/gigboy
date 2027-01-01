@@ -1690,7 +1690,8 @@
     "fileTooLarge": "Questo file supera {{limit}}.",
     "archiveTooLarge": "Questo archivio supera {{limit}}.",
     "archiveHasTooManyFiles": "Questo archivio contiene più di {{count}} file di brani.",
-    "archiveContentsTooLarge": "I file dei brani in questo archivio superano {{limit}}."
+    "archiveContentsTooLarge": "I file dei brani in questo archivio superano {{limit}}.",
+    "anotherReplacementTargetsSong": "Un altro file selezionato sta già sostituendo questo brano."
   },
   "bandErrors": {
     "notSignedIn": "Accesso non effettuato.",
@@ -2028,7 +2029,9 @@
       "failed_one": "{{count}} errore",
       "failed_other": "{{count}} errori",
       "failed_many": "{{count}} errori"
-    }
+    },
+    "reviewWrongBand": "Questa revisione appartiene a un’altra band. Scegli di nuovo i file.",
+    "setlistMissingSongs": "Impossibile importare {{count}} brani referenziati."
   },
   "songResources": {
     "title": "Risorse gratuite di brani",

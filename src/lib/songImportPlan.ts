@@ -11,6 +11,8 @@ export interface PlannedSongImport extends ExpandedSongImport {
   existing?: Song;
   /** Name of an earlier item in the same import with the same title/artist. */
   duplicateOfImport?: string;
+  /** Stable key of that earlier item, used to resolve backup setlist references. */
+  duplicateOfImportKey?: string;
   action: SongImportAction;
 }
 
@@ -30,6 +32,7 @@ export function planSongImports(items: ExpandedSongImport[], existingSongs: Song
       key: String(index),
       existing,
       duplicateOfImport: duplicate?.name,
+      duplicateOfImportKey: duplicate?.key,
       action: existing || duplicate ? 'skip' : 'add',
     });
   });

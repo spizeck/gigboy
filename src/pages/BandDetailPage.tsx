@@ -279,6 +279,7 @@ export default function BandDetailPage() {
       // parsed drafts; per-entry parse failures are collected, not fatal.
       const { items, setlists, errors } = await expandSongImportSelection(files);
       setSongImportReview({
+        bandId: band.id,
         items: planSongImports(items, bandSongs),
         setlistCount: setlists.length,
         setlists,
@@ -295,9 +296,16 @@ export default function BandDetailPage() {
 
   const runSongImport = async (actions: Record<string, SongImportAction>) => {
     if (!songImportReview) return;
+    if (songImportReview.bandId !== band.id) {
+      toast.error(t('songImport.reviewWrongBand'));
+      closeSongImport();
+      return;
+    }
 
     setIsImportingSongs(true);
     const songIdByRef = new Map<string, string>();
+    const successfulSongIdByKey = new Map<string, string>();
+    const replacementTargetIds = new Set<string>();
     const failures = [...songImportReview.errors];
     let attachmentsFailed = 0;
     let nextImportSortOrder = bandSongs.reduce((max, song) => Math.max(max, song.sortOrder ?? -1), -1) + 1;
@@ -306,13 +314,22 @@ export default function BandDetailPage() {
       const action = actions[planned.key] ?? planned.action;
       if (action === 'skip') {
         // A skipped library duplicate can still satisfy a setlist reference from the same backup.
-        if (planned.existing && planned.ref) songIdByRef.set(planned.ref, planned.existing.id);
+        if (planned.existing) {
+          successfulSongIdByKey.set(planned.key, planned.existing.id);
+          if (planned.ref) songIdByRef.set(planned.ref, planned.existing.id);
+        }
         return 'skip' as const;
       }
 
       const now = new Date().toISOString();
       const replacing = action === 'replace' && planned.existing;
       const existing = replacing ? planned.existing! : undefined;
+      if (existing) {
+        if (replacementTargetIds.has(existing.id)) {
+          throw new Error(t('importErrors.anotherReplacementTargetsSong'));
+        }
+        replacementTargetIds.add(existing.id);
+      }
       const song: Song = {
         id: existing?.id ?? generateId(),
         title: planned.draft.title,
@@ -346,8 +363,27 @@ export default function BandDetailPage() {
         : await addSongToBandLibrary(band.id, song, { preserveSortOrder: true });
       if (error) throw new Error(error);
 
+      successfulSongIdByKey.set(planned.key, song.id);
       if (planned.ref) songIdByRef.set(planned.ref, song.id);
-      for (const attachment of planned.attachments ?? []) {
+      const importedAttachments = planned.attachments ?? [];
+      if (replacing && importedAttachments.length > 0) {
+        // Replacements should refresh same-named backup PDFs rather than append stale copies;
+        // unrelated manually uploaded attachments are left alone.
+        const importedNames = new Set(importedAttachments.map((attachment) => attachment.name));
+        try {
+          const existingAttachments = await dataClient.bandAttachments.list(band.id, song.id);
+          for (const existingAttachment of existingAttachments.filter((attachment) => importedNames.has(attachment.name))) {
+            try {
+              await dataClient.bandAttachments.remove(band.id, song.id, existingAttachment.id);
+            } catch {
+              attachmentsFailed += 1;
+            }
+          }
+        } catch {
+          attachmentsFailed += 1;
+        }
+      }
+      for (const attachment of importedAttachments) {
         try {
           await dataClient.bandAttachments.upload(band.id, song.id, attachment);
         } catch {
@@ -372,18 +408,41 @@ export default function BandDetailPage() {
       else skipped += 1;
     });
 
+    // A skipped in-batch duplicate should resolve through the first copy of that same song.
+    songImportReview.items.forEach((planned) => {
+      if (!planned.ref || songIdByRef.has(planned.ref) || !planned.duplicateOfImportKey) return;
+      const canonicalSongId = successfulSongIdByKey.get(planned.duplicateOfImportKey);
+      if (canonicalSongId) songIdByRef.set(planned.ref, canonicalSongId);
+    });
+
     // SongbookPro backups can carry setlists. Import them after the song pass so refs point
     // at either the new song or the existing library song the duplicate review resolved to.
     let setlistsImported = 0;
     for (const setlist of songImportReview.setlists) {
       const songIds: string[] = [];
       const songNotes: Record<string, string> = {};
+      const missingRefs = new Set<string>();
       for (const entry of setlist.songs) {
         const songId = songIdByRef.get(entry.ref);
-        if (!songId || songIds.includes(songId)) continue;
+        if (!songId) {
+          missingRefs.add(entry.ref);
+          continue;
+        }
+        if (songIds.includes(songId)) continue;
         songIds.push(songId);
         if (entry.note) songNotes[songId] = entry.note;
       }
+      if (missingRefs.size > 0) {
+        failures.push({ name: setlist.name, message: t('songImport.setlistMissingSongs', { count: missingRefs.size }) });
+      }
+      const normalizedName = setlist.name.trim().toLowerCase();
+      const alreadyImported = bandSetlists.some((existingSetlist) =>
+        existingSetlist.name.trim().toLowerCase() === normalizedName
+        && existingSetlist.songIds.length === songIds.length
+        && existingSetlist.songIds.every((songId, index) => songId === songIds[index])
+      );
+      if (alreadyImported) continue;
+
       try {
         const { error } = await addBandSetlist(band.id, setlist.name, { songIds, songNotes });
         if (error) failures.push({ name: setlist.name, message: error });

@@ -6,6 +6,7 @@ import type { Song } from '../types';
 function review(): SongImportReview {
   const draft = { title: 'Duplicate Song', artist: 'Artist', chordpro: '[C]x', warnings: [] };
   return {
+    bandId: 'band-1',
     items: [
       {
         key: '0',

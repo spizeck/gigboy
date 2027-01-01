@@ -1825,7 +1825,8 @@
     "fileTooLarge": "This file is larger than {{limit}}.",
     "archiveTooLarge": "This archive is larger than {{limit}}.",
     "archiveHasTooManyFiles": "This archive has more than {{count}} song files.",
-    "archiveContentsTooLarge": "The song files in this archive are larger than {{limit}}."
+    "archiveContentsTooLarge": "The song files in this archive are larger than {{limit}}.",
+    "anotherReplacementTargetsSong": "Another selected file is already replacing this song."
   },
   "inviteQr": {
     "scanToJoin": "Scan to join",
@@ -1964,7 +1965,9 @@
       "attachmentsFailed_other": "{{count}} attachments could not be uploaded",
       "failed_one": "{{count}} failure",
       "failed_other": "{{count}} failures"
-    }
+    },
+    "reviewWrongBand": "This review belongs to another band. Choose the files again.",
+    "setlistMissingSongs": "{{count}} referenced songs could not be imported."
   },
   "songResources": {
     "title": "Free song resources",

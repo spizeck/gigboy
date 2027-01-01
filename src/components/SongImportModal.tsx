@@ -5,6 +5,7 @@ import type { SongImportAction, PlannedSongImport } from '../lib/songImportPlan'
 import type { ExpandedSetlistImport } from '../utils/songImport';
 
 export interface SongImportReview {
+  bandId: string;
   items: PlannedSongImport[];
   setlistCount: number;
   setlists: ExpandedSetlistImport[];
@@ -121,6 +122,24 @@ export default function SongImportModal({
   const selectedCount = reviewItems.filter((item) => item.action !== 'skip').length;
   const duplicateCount = reviewItems.filter((item) => item.existing || item.duplicateOfImport).length;
 
+  const setItemAction = (item: PlannedSongImport, action: SongImportAction) => {
+    setActions((current) => {
+      const next = { ...current, [item.key]: action };
+      if (action === 'replace' && item.existing) {
+        // A replacement is a whole-song write. Never let two selected files race to replace
+        // the same library song; the earlier choice wins and this one becomes a skip.
+        for (const other of review?.items ?? []) {
+          if (other.key !== item.key && other.existing?.id === item.existing.id
+            && (next[other.key] ?? other.action) === 'replace') {
+            next[item.key] = 'skip';
+            break;
+          }
+        }
+      }
+      return next;
+    });
+  };
+
   const chooseFiles = () => inputRef.current?.click();
 
   return (
@@ -200,10 +219,7 @@ export default function SongImportModal({
                         <select
                           value={item.action}
                           disabled={busy}
-                          onChange={(event) => setActions((current) => ({
-                            ...current,
-                            [item.key]: event.target.value as SongImportAction,
-                          }))}
+                          onChange={(event) => setItemAction(item, event.target.value as SongImportAction)}
                         >
                           <option value="add">{t(item.existing || item.duplicateOfImport ? 'songImport.actions.addCopy' : 'songImport.actions.add')}</option>
                           {item.existing && <option value="replace">{t('songImport.actions.replace')}</option>}

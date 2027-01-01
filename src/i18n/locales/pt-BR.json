@@ -1689,7 +1689,8 @@
     "fileTooLarge": "Este arquivo é maior que {{limit}}.",
     "archiveTooLarge": "Este arquivo compactado é maior que {{limit}}.",
     "archiveHasTooManyFiles": "Este arquivo compactado tem mais de {{count}} arquivos de música.",
-    "archiveContentsTooLarge": "Os arquivos de música neste arquivo compactado são maiores que {{limit}}."
+    "archiveContentsTooLarge": "Os arquivos de música neste arquivo compactado são maiores que {{limit}}.",
+    "anotherReplacementTargetsSong": "Outro arquivo selecionado já está substituindo esta música."
   },
   "bandErrors": {
     "notSignedIn": "Não conectado.",
@@ -2027,7 +2028,9 @@
       "failed_one": "{{count}} falha",
       "failed_other": "{{count}} falhas",
       "failed_many": "{{count}} falhas"
-    }
+    },
+    "reviewWrongBand": "Esta revisão pertence a outra banda. Escolha os arquivos novamente.",
+    "setlistMissingSongs": "{{count}} músicas referenciadas não puderam ser importadas."
   },
   "songResources": {
     "title": "Recursos gratuitos de músicas",

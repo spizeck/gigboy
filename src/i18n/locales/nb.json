@@ -1647,7 +1647,8 @@
     "fileTooLarge": "Denne filen er større enn {{limit}}.",
     "archiveTooLarge": "Denne arkivfilen er større enn {{limit}}.",
     "archiveHasTooManyFiles": "Dette arkivet har mer enn {{count}} sangfiler.",
-    "archiveContentsTooLarge": "Sangfilene i dette arkivet er større enn {{limit}}."
+    "archiveContentsTooLarge": "Sangfilene i dette arkivet er større enn {{limit}}.",
+    "anotherReplacementTargetsSong": "En annen valgt fil erstatter allerede denne sangen."
   },
   "bandErrors": {
     "notSignedIn": "Ikke logget inn.",
@@ -1964,7 +1965,9 @@
       "attachmentsFailed_other": "{{count}} vedlegg kunne ikke lastes opp",
       "failed_one": "{{count}} feil",
       "failed_other": "{{count}} feil"
-    }
+    },
+    "reviewWrongBand": "Denne gjennomgangen tilhører et annet band. Velg filene på nytt.",
+    "setlistMissingSongs": "{{count}} refererte sanger kunne ikke importeres."
   },
   "songResources": {
     "title": "Gratis sangkilder",

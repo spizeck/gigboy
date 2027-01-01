@@ -21,5 +21,6 @@ describe('planSongImports', () => {
     expect(planned.map((item) => item.action)).toEqual(['skip', 'add', 'skip']);
     expect(planned[0].existing?.id).toBe('s1');
     expect(planned[2].duplicateOfImport).toBe('two.cho');
+    expect(planned[2].duplicateOfImportKey).toBe(planned[1].key);
   });
 });

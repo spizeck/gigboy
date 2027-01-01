@@ -467,7 +467,7 @@ export default function SongList({
             <option value="date-asc">{t('songList.sortDateAsc')}</option>
           </select>
         </div>
-        {(filterOptions.languages.length > 1 || filterOptions.keys.length > 0 || filterOptions.chords.length > 0 || filterOptions.hasTempo || filterOptions.artists.length > 1) && (
+        {(activeFilterCount > 0 || filterOptions.languages.length > 1 || filterOptions.keys.length > 0 || filterOptions.chords.length > 0 || filterOptions.hasTempo || filterOptions.artists.length > 1) && (
           <button
             type="button"
             className={`song-filter-toggle${activeFilterCount > 0 ? ' active' : ''}`}
