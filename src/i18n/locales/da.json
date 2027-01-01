@@ -1966,6 +1966,8 @@
     "importing": "Importerer…",
     "readingProgress": "Læser filer {{done}} af {{total}}…",
     "importingProgress": "Importerer sange {{done}} af {{total}}…",
+    "libraryRefresh": "Biblioteksopdatering",
+    "libraryRefreshFailed": "Sangene blev gemt, men biblioteket kunne ikke opdateres. Genindlæs, før du importerer igen.",
     "importSelected_one": "Importér {{count}} sang",
     "importSelected_other": "Importér {{count}} sange",
     "actions": {

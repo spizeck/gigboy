@@ -2022,6 +2022,8 @@
     "importing": "Importando…",
     "readingProgress": "Leyendo archivos {{done}} de {{total}}…",
     "importingProgress": "Importando canciones {{done}} de {{total}}…",
+    "libraryRefresh": "Actualización de la biblioteca",
+    "libraryRefreshFailed": "Las canciones se guardaron, pero no se pudo actualizar la biblioteca. Recarga antes de importar de nuevo.",
     "importSelected_one": "Importar {{count}} canción",
     "importSelected_other": "Importar {{count}} canciones",
     "importSelected_many": "Importar {{count}} canciones",

@@ -1966,6 +1966,8 @@
     "importing": "Importerer…",
     "readingProgress": "Leser filer {{done}} av {{total}}…",
     "importingProgress": "Importerer sanger {{done}} av {{total}}…",
+    "libraryRefresh": "Oppdatering av biblioteket",
+    "libraryRefreshFailed": "Sangene ble lagret, men biblioteket kunne ikke oppdateres. Last inn på nytt før du importerer igjen.",
     "importSelected_one": "Importer {{count}} sang",
     "importSelected_other": "Importer {{count}} sanger",
     "actions": {

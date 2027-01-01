@@ -2023,6 +2023,8 @@
     "importing": "Importazione…",
     "readingProgress": "Lettura file {{done}} di {{total}}…",
     "importingProgress": "Importazione brani {{done}} di {{total}}…",
+    "libraryRefresh": "Aggiornamento della libreria",
+    "libraryRefreshFailed": "I brani sono stati salvati, ma non è stato possibile aggiornare la libreria. Ricarica prima di importare di nuovo.",
     "importSelected_one": "Importa {{count}} brano",
     "importSelected_other": "Importa {{count}} brani",
     "importSelected_many": "Importa {{count}} brani",

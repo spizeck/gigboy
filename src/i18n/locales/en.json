@@ -1972,6 +1972,8 @@
     "importing": "Importing…",
     "readingProgress": "Reading files {{done}} of {{total}}…",
     "importingProgress": "Importing songs {{done}} of {{total}}…",
+    "libraryRefresh": "Library refresh",
+    "libraryRefreshFailed": "The songs were saved, but the library could not be refreshed. Reload before importing again.",
     "importSelected_one": "Import {{count}} song",
     "importSelected_other": "Import {{count}} songs",
     "summary": {

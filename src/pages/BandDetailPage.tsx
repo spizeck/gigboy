@@ -548,10 +548,19 @@ export default function BandDetailPage() {
 
     // Large imports intentionally defer hundreds/thousands of individual cache writes;
     // refresh once so retry planning and the underlying library see the final server state.
-    try {
-      await refreshBandSongs(band.id);
-    } catch (error) {
-      console.error('Failed to refresh songs after import.', error);
+    let refreshFailed = false;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        await refreshBandSongs(band.id);
+        refreshFailed = false;
+        break;
+      } catch (error) {
+        refreshFailed = true;
+        console.error('Failed to refresh songs after import.', error);
+      }
+    }
+    if (refreshFailed) {
+      failures.push({ name: t('songImport.libraryRefresh'), message: t('songImport.libraryRefreshFailed') });
     }
 
     setSongImportSummary({
