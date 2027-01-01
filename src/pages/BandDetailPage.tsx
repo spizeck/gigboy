@@ -16,7 +16,7 @@ import { isSameSong } from '../lib/sameSong';
 import PressKitView from '../components/PressKitView';
 import { dataClient } from '../lib/dataClient';
 import { attachmentHasFileContents } from '../lib/songAttachments';
-import type { Song } from '../types';
+import type { Setlist, Song } from '../types';
 import { showConfirmToast } from '../utils/toastDialogs';
 import { expandSongImportSelection, SONG_IMPORT_ACCEPT } from '../utils/songImport';
 import SongImportModal, { type SongImportReview, type SongImportSummary } from '../components/SongImportModal';
@@ -422,6 +422,14 @@ export default function BandDetailPage() {
 
     // SongbookPro backups can carry setlists. Import them after the song pass so refs point
     // at either the new song or the existing library song the duplicate review resolved to.
+    // Include setlists created earlier in this same batch: context state does not refresh
+    // synchronously, and two selected backups can contain the same setlist.
+    const comparableSetlists: Array<Pick<Setlist, 'id' | 'name' | 'songIds' | 'songNotes'>> = bandSetlists.map((setlist) => ({
+      id: setlist.id,
+      name: setlist.name,
+      songIds: setlist.songIds,
+      songNotes: setlist.songNotes,
+    }));
     let setlistsImported = 0;
     let setlistsUpdated = 0;
     for (const setlist of songImportReview.setlists) {
@@ -447,7 +455,7 @@ export default function BandDetailPage() {
         failures.push({ name: setlist.name, message: t('songImport.setlistMissingSongs', { count: missingRefs.size }) });
       }
       const normalizedName = setlist.name.trim().toLowerCase();
-      const matchingSetlist = bandSetlists.find((existingSetlist) =>
+      const matchingSetlist = comparableSetlists.find((existingSetlist) =>
         existingSetlist.name.trim().toLowerCase() === normalizedName
         && existingSetlist.songIds.length === songIds.length
         && existingSetlist.songIds.every((songId, index) => songId === songIds[index])
@@ -472,9 +480,13 @@ export default function BandDetailPage() {
       }
 
       try {
-        const { error } = await addBandSetlist(band.id, setlist.name, { songIds, songNotes });
-        if (error) failures.push({ name: setlist.name, message: error });
-        else setlistsImported += 1;
+        const { setlistId, error } = await addBandSetlist(band.id, setlist.name, { songIds, songNotes });
+        if (error) {
+          failures.push({ name: setlist.name, message: error });
+        } else {
+          setlistsImported += 1;
+          if (setlistId) comparableSetlists.push({ id: setlistId, name: setlist.name, songIds, songNotes });
+        }
       } catch (error) {
         failures.push({ name: setlist.name, message: error instanceof Error ? error.message : t('importErrors.failedToParse') });
       }
