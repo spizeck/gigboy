@@ -89,6 +89,12 @@ describe('chord learning filters', () => {
     expect(matchesSongFilters(enharmonic, filters)).toBe(true);
   });
 
+  it('matches the chords after shared transposition', () => {
+    const transposed = { ...chordSong('transposed', '[C]one [G]two'), preferredTranspose: 2 } as Song;
+    expect(matchesSongFilters(transposed, { ...EMPTY_SONG_FILTERS, knownChords: ['D', 'A'] })).toBe(true);
+    expect(matchesSongFilters(transposed, { ...EMPTY_SONG_FILTERS, knownChords: ['C', 'G'] })).toBe(false);
+  });
+
   it('buckets deduplicated unique-chord counts', () => {
     expect(songChordIdentities(enharmonic)).toHaveLength(1);
     expect(songChordIdentities(easy)).toHaveLength(3);
