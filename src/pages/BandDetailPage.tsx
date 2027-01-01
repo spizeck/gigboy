@@ -375,21 +375,18 @@ export default function BandDetailPage() {
         }
       }
       for (const attachment of importedAttachments) {
+        // Filename alone cannot prove that an existing PDF came from this backup rather than
+        // a manual upload, so replacement never removes attachments. Skipping an unchanged
+        // same-name/same-size copy still prevents the common reimport duplicate.
+        if (replacing && existingAttachments.some((candidate) => (
+          candidate.name === attachment.name && candidate.sizeBytes === attachment.size
+        ))) {
+          continue;
+        }
         try {
           await dataClient.bandAttachments.upload(band.id, song.id, attachment);
         } catch {
           attachmentsFailed += 1;
-          continue;
-        }
-        if (!replacing) continue;
-        // Remove the superseded same-named PDF only after its replacement upload succeeds;
-        // unrelated manually uploaded attachments are left alone.
-        for (const existingAttachment of existingAttachments.filter((candidate) => candidate.name === attachment.name)) {
-          try {
-            await dataClient.bandAttachments.remove(band.id, song.id, existingAttachment.id);
-          } catch {
-            attachmentsFailed += 1;
-          }
         }
       }
       return replacing ? 'replace' as const : 'add' as const;
