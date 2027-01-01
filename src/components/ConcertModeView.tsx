@@ -8,6 +8,7 @@ import {
   List,
   Minus,
   Pause,
+  Piano,
   Play,
   Plus,
   Settings,
@@ -29,6 +30,7 @@ import type { LyricNoteDocument, SetlistBreak, Song } from '../types';
 import ConcertBreakScreen from './ConcertBreakScreen';
 import ChordDisplay from './ChordDisplay';
 import ChordDiagram, { type DiagramInstrument } from './ChordDiagram';
+import KeyboardChordPanel from './KeyboardChordPanel';
 import { useBandChordVoicings } from '../hooks/useBandChordVoicings';
 import type { useSetlistSession } from '../hooks/useSetlistSession';
 import { useServerClock } from '../hooks/useServerClock';
@@ -41,7 +43,7 @@ import TuningFork from './TuningForkIcon';
 import { createResumedAudioContext, resumeAudioContext, setAudioSessionType } from '../lib/webAudio';
 import { useSongHandNotes } from '../hooks/useSongHandNotes';
 import { loadSongHandNotes } from '../lib/songHandNotes';
-import { chordDiagramInstrument, chordNotationPreference, DEFAULT_DOWNBEAT_COLOR, downbeatColorCss } from '../lib/userPreferences';
+import { chordDiagramInstrument, chordNotationPreference, songViewInstrument, DEFAULT_DOWNBEAT_COLOR, downbeatColorCss } from '../lib/userPreferences';
 import { transposeKey, type ChordNotation } from '../utils/chordParser';
 import { getUserNoteColor } from '../lib/userColors';
 import { extractPinnedLineIds } from '../lib/lineAnchor';
@@ -421,6 +423,7 @@ const CATCH_UP_S = 0.25;
 const FONT_SCALE_KEY = 'gigboy.concert.fontScale';
 const CHORD_SCALE_KEY = 'gigboy.concert.chordScale';
 const CHART_CONTENT_KEY = 'gigboy.concert.chartContent';
+const KEYBOARD_PANEL_KEY = 'gigboy.concert.keyboardChordPanel';
 const PAGINATION_KEY = 'gigboy.concert.pagination';
 const PULSE_KEY = 'gigboy.concert.pulse';
 const COLUMNS_KEY = 'gigboy.concert.columns';
@@ -449,12 +452,12 @@ const CHART_CONTENT_OPTIONS: { value: ChartContent }[] = [
   { value: 'chords' },
 ];
 
-function readStoredChartContent(): ChartContent {
+function readStoredChartContent(fallback: ChartContent = 'both'): ChartContent {
   try {
     const raw = localStorage.getItem(CHART_CONTENT_KEY);
     if (raw === 'both' || raw === 'lyrics' || raw === 'chords') return raw;
   } catch { /* storage unavailable */ }
-  return 'both';
+  return fallback;
 }
 
 function readStoredChordScale(): number {
@@ -533,6 +536,7 @@ export default function ConcertModeView({
   const location = useLocation();
   const { user } = useAuth();
   const chordInstrument: DiagramInstrument | null = chordDiagramInstrument(user?.preferences);
+  const songInstrumentView = songViewInstrument(user?.preferences);
   const chordNotation: ChordNotation = chordNotationPreference(user?.preferences);
   const { bands, saveBandSongScrollSeconds } = useBands();
   const band = bandId ? (bands ?? []).find((b) => b.id === bandId) ?? null : null;
@@ -562,9 +566,11 @@ export default function ConcertModeView({
   const pageOffsetsRef = useRef(pageOffsets);
   pageOffsetsRef.current = pageOffsets;
   const [transpose, setTranspose] = useState(0);
-  const [chartContent, setChartContent] = useState(readStoredChartContent);
-  const showChords = chartContent !== 'lyrics';
-  const showLyrics = chartContent !== 'chords';
+  const [chartContent, setChartContent] = useState(() => readStoredChartContent(songInstrumentView === 'vocals' ? 'lyrics' : 'both'));
+  const [keyboardPanelOpen, setKeyboardPanelOpen] = useState(() => readStoredFlag(KEYBOARD_PANEL_KEY, false));
+  const effectiveChartContent: ChartContent = songInstrumentView === 'vocals' ? 'lyrics' : chartContent;
+  const showChords = effectiveChartContent !== 'lyrics';
+  const showLyrics = effectiveChartContent !== 'chords';
   const [activeChord, setActiveChord] = useState<ActiveChord | null>(null);
   // Pagination (discrete pages) vs. continuous scrolling. Autoscroll needs continuous
   // scrolling, so the two toggles are mutually exclusive.
@@ -639,7 +645,8 @@ export default function ConcertModeView({
 
   const isMultiSong = songs.length > 1;
   const activeSong = songs[currentIndex] ?? null;
-  const myCapo = activeSong ? capoBySongId?.[activeSong.id] ?? 0 : 0;
+  const storedMyCapo = activeSong ? capoBySongId?.[activeSong.id] ?? 0 : 0;
+  const myCapo = songInstrumentView === 'guitar' ? storedMyCapo : 0;
 
   // Autoscroll speed. A song stores how long it takes to play through the chart (pauses
   // included); the play position moves down the chart at chart height ÷ (that time − pauses),
@@ -1031,7 +1038,7 @@ export default function ConcertModeView({
     // same commit, rather than waiting for the ResizeObserver: the first render after such a
     // change clips against the old page breaks, which can hide the whole page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentIndex, transpose, myCapo, continuous, chartContent, fontScale, chordScale, columnsOn]);
+  }, [currentIndex, transpose, myCapo, continuous, effectiveChartContent, fontScale, chordScale, columnsOn]);
 
   // Leaving continuous mode: the viewport goes back to overflow:hidden, but would keep
   // its old scrollTop and show the song offset by that amount underneath the page transform.
@@ -2233,6 +2240,7 @@ export default function ConcertModeView({
 
   // This member's own capo. The chart's original capo is metadata, not this musician's setting.
   const capoLabel = (song: Song) => {
+    if (songInstrumentView !== 'guitar') return null;
     const mine = capoBySongId?.[song.id] ?? 0;
     return mine > 0 ? t('concert.capo', { fret: mine }) : t('concert.noCapo');
   };
@@ -2402,6 +2410,22 @@ export default function ConcertModeView({
                   <List size={18} />
                 </button>
               )}
+              {songInstrumentView === 'piano' && (
+                <button
+                  type="button"
+                  className={`concert-icon-btn${keyboardPanelOpen ? ' is-active' : ''}`}
+                  onClick={() => {
+                    const next = !keyboardPanelOpen;
+                    setKeyboardPanelOpen(next);
+                    storeValue(KEYBOARD_PANEL_KEY, next ? '1' : '0');
+                  }}
+                  aria-label={keyboardPanelOpen ? t('concert.hideKeyboardChords') : t('concert.showKeyboardChords')}
+                  aria-pressed={keyboardPanelOpen}
+                  title={t('concert.keyboardChords')}
+                >
+                  <Piano size={18} />
+                </button>
+              )}
               <button
                 type="button"
                 className={`concert-settings-btn concert-menu-btn${quickMenu ? ' is-active' : ''}`}
@@ -2506,7 +2530,7 @@ export default function ConcertModeView({
                     transpose={song.preferredTranspose ?? 0}
                     songKey={song.key}
                     originalCapo={song.capo ?? 0}
-                    capo={capoBySongId?.[song.id] ?? 0}
+                    capo={songInstrumentView === 'guitar' ? capoBySongId?.[song.id] ?? 0 : 0}
                     expandRepeats
                     showChords={showChords}
                     showLyrics={showLyrics}
@@ -2533,6 +2557,23 @@ export default function ConcertModeView({
             );
           })}
           </div>
+
+          {songInstrumentView === 'piano' && keyboardPanelOpen && (
+            <div className={`concert-keyboard-panel${showNavButtons ? ' concert-keyboard-panel--above-nav' : ''}`}>
+              <KeyboardChordPanel
+                chordpro={currentSong.chordpro}
+                transpose={transpose + (currentSong.capo ?? 0)}
+                keyTranspose={transpose}
+                songKey={currentSong.key}
+                notation={chordNotation}
+                onChordPress={(chord, rect) => setActiveChord({ chord, rect })}
+                onClose={() => {
+                  setKeyboardPanelOpen(false);
+                  storeValue(KEYBOARD_PANEL_KEY, '0');
+                }}
+              />
+            </div>
+          )}
 
           {showScrollSaveBar && (
             <div className="concert-scroll-save-bar" role="region" aria-label={t('concert.unsavedSpeed')} ref={scrollSaveBarRef}>
@@ -2951,22 +2992,26 @@ export default function ConcertModeView({
                 <Plus size={14} />
               </button>
             </div>
-            <span className="concert-settings-caption" id="concert-settings-content">{t('concert.show')}</span>
-            <div className="concert-session-toggle" role="radiogroup" aria-labelledby="concert-settings-content">
-              {CHART_CONTENT_OPTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={chartContent === option.value}
-                  className={chartContent === option.value ? 'is-active' : ''}
-                  onClick={() => changeChartContent(option.value)}
-                  title={t(`concert.content.${option.value}Title`)}
-                >
-                  {t(`concert.content.${option.value}`)}
-                </button>
-              ))}
-            </div>
+            {songInstrumentView !== 'vocals' && (
+              <>
+                <span className="concert-settings-caption" id="concert-settings-content">{t('concert.show')}</span>
+                <div className="concert-session-toggle" role="radiogroup" aria-labelledby="concert-settings-content">
+                  {CHART_CONTENT_OPTIONS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={effectiveChartContent === option.value}
+                      className={effectiveChartContent === option.value ? 'is-active' : ''}
+                      onClick={() => changeChartContent(option.value)}
+                      title={t(`concert.content.${option.value}Title`)}
+                    >
+                      {t(`concert.content.${option.value}`)}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             {showChords && (
               <>
                 <span className="concert-settings-caption" id="concert-settings-chord-size">{t('concert.chordSize')}</span>

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CalendarDays, ChevronDown, Route as RouteIcon, ChevronRight, ClipboardList, Folder, ListMusic, Music, Newspaper, Plus, Trash2, ChevronsUpDown } from 'lucide-react';
+import { CalendarDays, ChevronDown, Route as RouteIcon, ChevronRight, ClipboardList, Folder, ListMusic, Music, Newspaper, Piano, Plus, Trash2, ChevronsUpDown } from 'lucide-react';
 import { isSameSong } from '../lib/sameSong';
 import { useBands } from '../context/BandsContext';
 import { useAuth } from '../context/AuthContext';
@@ -749,6 +749,20 @@ export default function Sidebar({ open, mobile = false, onNavigate }: Props) {
           )}
         </div>
       ) : null}
+
+      <button
+        type="button"
+        className={`sidebar-utility-link${pathname === '/chords' ? ' active' : ''}`}
+        aria-current={pathname === '/chords' ? 'page' : undefined}
+        onClick={() => {
+          clearGlobalSelection();
+          navigate('/chords');
+          onNavigate?.();
+        }}
+      >
+        <Piano size={14} aria-hidden="true" />
+        <span>{t('sidebar.keyboardChords')}</span>
+      </button>
 
       {sidebarMode === 'bands' && (
       <div className="sidebar-bands-section">

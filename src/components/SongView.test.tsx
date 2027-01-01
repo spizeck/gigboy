@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   saveBandSongTranspose: vi.fn(),
   saveMyCapo: vi.fn(),
   bands: [] as unknown[],
+  authUser: { id: 'user-1', preferences: undefined as Record<string, unknown> | undefined },
+  chordDisplayProps: null as null | Record<string, unknown>,
   removeSongFromBandLibrary: vi.fn(),
   showConfirmToast: vi.fn(),
   showPromptToast: vi.fn(),
@@ -49,7 +51,7 @@ vi.mock('../lib/songMemberPrefs', () => ({
 
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({
-    user: { id: 'user-1' },
+    user: mocks.authUser,
   }),
 }));
 
@@ -96,11 +98,18 @@ vi.mock('../utils/songMedia', () => ({
 }));
 
 vi.mock('./ChordDisplay', () => ({
-  default: () => <div data-testid="chord-display" />,
+  default: (props: Record<string, unknown>) => {
+    mocks.chordDisplayProps = props;
+    return <div data-testid="chord-display" />;
+  },
 }));
 
 vi.mock('./ChordDiagram', () => ({
   default: () => null,
+}));
+
+vi.mock('./KeyboardChordPanel', () => ({
+  default: () => <div data-testid="keyboard-chord-panel" />,
 }));
 
 vi.mock('./LanguageBadge', () => ({
@@ -150,6 +159,8 @@ describe('SongView actions', () => {
     mocks.toastError.mockReset();
     mocks.location.state = null;
     mocks.bands = [];
+    mocks.authUser = { id: 'user-1', preferences: undefined };
+    mocks.chordDisplayProps = null;
     mocks.saveBandSongTranspose.mockReset().mockResolvedValue(null);
     mocks.saveMyCapo.mockReset().mockImplementation((_band: string, _song: string, capo: number) => Promise.resolve(capo));
   });
@@ -169,6 +180,24 @@ describe('SongView actions', () => {
     render(<SongView song={baseSong} bandId="band-1" />);
     expect(screen.getByLabelText('Transpose up for the band')).toBeDisabled();
     expect(screen.getByLabelText('Increase capo')).toBeEnabled();
+  });
+
+  it('uses the piano view personally without capo shapes and shows the chord panel', () => {
+    mocks.authUser = { id: 'user-1', preferences: { chordDiagramInstrument: 'piano' } };
+    render(<SongView song={{ ...baseSong, capo: 2 }} bandId="band-1" />);
+
+    expect(screen.queryByLabelText('Increase capo')).toBeNull();
+    expect(screen.getByTestId('keyboard-chord-panel')).toBeTruthy();
+    expect(mocks.chordDisplayProps).toMatchObject({ capo: 0, showChords: true });
+  });
+
+  it('uses lyrics only for the vocals view without affecting the shared transpose', () => {
+    mocks.authUser = { id: 'user-1', preferences: { chordDiagramInstrument: 'vocals' } };
+    render(<SongView song={{ ...baseSong, preferredTranspose: 2 }} bandId="band-1" />);
+
+    expect(screen.queryByLabelText('Increase capo')).toBeNull();
+    expect(screen.queryByTestId('keyboard-chord-panel')).toBeNull();
+    expect(mocks.chordDisplayProps).toMatchObject({ capo: 0, showChords: false, transpose: 2 });
   });
 
   it('passes song page state to edit navigation', () => {

@@ -1,6 +1,8 @@
 import type { Song } from '../types';
 import type { SongBadgeCounts } from '../hooks/useSongListBadges';
 import { extractTabBlocks } from './tabParser';
+import { chordLearningIdentity, normalizeChordSymbolInput, uniqueChordSymbols } from './pianoChords';
+import { transposeChord } from './chordParser';
 import { CHORD_TOKEN_RE, normalizeChordSymbols } from './chordGrammar';
 
 export interface BpmBucket {
@@ -150,12 +152,41 @@ export interface SongFilters {
   artists: string[];
   /** Content the song must have (see HAS_OPTIONS); a song must have all selected. */
   has: string[];
+  /** Chords the musician knows; matching songs may use only these chords. */
+  knownChords: string[];
 }
 
-export const EMPTY_SONG_FILTERS: SongFilters = { languages: [], keys: [], chordCounts: [], chords: [], bpm: [], duration: [], artists: [], has: [] };
+export const EMPTY_SONG_FILTERS: SongFilters = { languages: [], keys: [], chordCounts: [], chords: [], bpm: [], duration: [], artists: [], has: [], knownChords: [] };
 
 export function countActiveFilters(filters: SongFilters): number {
-  return filters.languages.length + filters.keys.length + filters.chordCounts.length + filters.chords.length + filters.bpm.length + filters.duration.length + filters.artists.length + filters.has.length;
+  return filters.languages.length + filters.keys.length + filters.chordCounts.length + filters.chords.length + filters.bpm.length + filters.duration.length + filters.artists.length + filters.has.length + filters.knownChords.length;
+}
+
+/** Canonical chord identities in first-use order; enharmonic spellings count once. */
+export function songChordIdentities(song: Song): string[] {
+  // Match the shared performance transposition. Personal capo shapes are member-specific,
+  // so the shared catalogue filter intentionally uses the transposed chart chords.
+  const shapeTranspose = song.preferredTranspose ?? 0;
+  return [...new Set(
+    uniqueChordSymbols(song.chordpro ?? '')
+      .map((chord) => transposeChord(chord, shapeTranspose))
+      .map(chordLearningIdentity)
+      .filter((identity): identity is string => Boolean(identity)),
+  )];
+}
+
+/** Splits comma/whitespace-separated chord text into valid normalized chord symbols. */
+export function parseKnownChordInput(input: string): string[] {
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const token of input.split(/[\s,;]+/)) {
+    const normalized = normalizeChordSymbolInput(token);
+    const identity = normalized ? chordLearningIdentity(normalized) : null;
+    if (!normalized || !identity || seen.has(identity)) continue;
+    seen.add(identity);
+    result.push(normalized);
+  }
+  return result;
 }
 
 /** AND across filter groups, OR within a group (except "has", where every selection must hold). */
@@ -167,14 +198,8 @@ export function matchesSongFilters(song: Song, filters: SongFilters, counts?: So
     const key = normalizeKey(song.key);
     if (!key || !filters.keys.includes(key)) return false;
   }
-  if (filters.chordCounts.length > 0 || filters.chords.length > 0) {
+  if (filters.chords.length > 0) {
     const chords = extractSongChords(song.chordpro);
-    if (filters.chordCounts.length > 0) {
-      const inBucket = CHORD_COUNT_BUCKETS.some((bucket) => (
-        filters.chordCounts.includes(bucket.id) && chords.length >= bucket.min && chords.length < bucket.max
-      ));
-      if (!inBucket) return false;
-    }
     if (!filters.chords.every((chord) => chords.includes(chord))) return false;
   }
   if (filters.bpm.length > 0) {
@@ -194,6 +219,18 @@ export function matchesSongFilters(song: Song, filters: SongFilters, counts?: So
     if (!artist || !filters.artists.includes(artist)) return false;
   }
   if (filters.has.length > 0 && !filters.has.every((id) => songHas(song, id, counts))) return false;
+  if (filters.knownChords.length > 0 || filters.chordCounts.length > 0) {
+    const chordIdentities = songChordIdentities(song);
+    if (filters.knownChords.length > 0) {
+      const known = new Set(filters.knownChords.map(chordLearningIdentity).filter(Boolean));
+      if (chordIdentities.length === 0 || !chordIdentities.every((identity) => known.has(identity))) return false;
+    }
+    if (filters.chordCounts.length > 0) {
+      const count = chordIdentities.length;
+      const inBucket = CHORD_COUNT_BUCKETS.some((bucket) => filters.chordCounts.includes(bucket.id) && count >= bucket.min && count < bucket.max);
+      if (!inBucket) return false;
+    }
+  }
   return true;
 }
 
@@ -212,6 +249,7 @@ export function parseStoredFilters(raw: string | null): SongFilters {
       duration: strings(parsed.duration),
       artists: strings(parsed.artists),
       has: strings(parsed.has).filter((id) => HAS_OPTIONS.some((o) => o.id === id)),
+      knownChords: strings(parsed.knownChords).map(normalizeChordSymbolInput).filter((chord): chord is string => Boolean(chord)),
     };
   } catch {
     return EMPTY_SONG_FILTERS;
@@ -234,6 +272,7 @@ export interface SongFilterOptions {
   hasDuration: boolean;
   /** Most songs first, then A → Z. */
   artists: ArtistOption[];
+  hasChords: boolean;
 }
 
 /** Options for the filter chips, derived from the songs actually in the list. */
@@ -253,7 +292,15 @@ export function getFilterOptions(songs: Song[], languageLabel: (code: string) =>
   }
   const artists = [...byArtist.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   const chords = [...new Set(songs.flatMap((song) => extractSongChords(song.chordpro)))].sort((a, b) => a.localeCompare(b));
-  return { languages, keys, chords, hasTempo: songs.some((s) => s.tempo), hasDuration: songs.some((s) => s.durationSeconds), artists };
+  return {
+    languages,
+    keys,
+    chords,
+    hasTempo: songs.some((s) => s.tempo),
+    hasDuration: songs.some((s) => s.durationSeconds),
+    artists,
+    hasChords: songs.some((song) => songChordIdentities(song).length > 0),
+  };
 }
 
 /** How often each artist key has been filtered/searched for in a list. */

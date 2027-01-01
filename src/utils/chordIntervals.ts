@@ -64,6 +64,9 @@ function getFullIntervals(s: string): number[] {
     else if ([7, 9, 11, 13].some((n) => containsStandaloneNumber(stacked, n))) intervals.add(10);
   }
   if (isSixNine || containsStandaloneNumber(stacked, 6)) intervals.add(DEGREES[6]);
+  // Extended dominant/major chords stack the lower extensions too: an 11th implies the
+  // ninth, and a 13th implies the ninth (the eleventh is conventionally optional there).
+  if (containsStandaloneNumber(stacked, 11) || containsStandaloneNumber(stacked, 13)) intervals.add(DEGREES[9]);
   for (const degree of [9, 11, 13]) {
     if ((isSixNine && degree === 9) || containsStandaloneNumber(stacked, degree)) intervals.add(DEGREES[degree]);
   }

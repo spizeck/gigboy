@@ -19,6 +19,7 @@ const AcceptInvitePage = lazy(() => import('./pages/AcceptInvitePage'));
 const BandInviteSignupPage = lazy(() => import('./pages/BandInviteSignupPage'));
 const UsernameSetupPage = lazy(() => import('./pages/UsernameSetupPage'));
 const AddSongPage = lazy(() => import('./pages/AddSongPage'));
+const ChordReferencePage = lazy(() => import('./pages/ChordReferencePage'));
 const BandSetlistConcertPage = lazy(() => import('./pages/BandSetlistConcertPage'));
 const BandSetlistPrintPage = lazy(() => import('./pages/BandSetlistPrintPage'));
 const BandDetailPage = lazy(() => import('./pages/BandDetailPage'));
@@ -173,6 +174,7 @@ function AuthenticatedApp() {
           <Route path="/" element={<RootRedirect />} />
           <Route path="/bands" element={<RootRedirect />} />
           <Route path="/songs/new" element={<AddSongPage />} />
+          <Route path="/chords" element={<ChordReferencePage />} />
           <Route path="/songs/:id" element={<SongPage />} />
           <Route path="/songs/:id/concert" element={<SongConcertPage />} />
           <Route path="/songs/:id/edit" element={<EditSongPage />} />

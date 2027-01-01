@@ -6,8 +6,10 @@ import {
   matchesSongFilters,
   normalizeKey,
   parseArtistUsage,
+  parseKnownChordInput,
   parseStoredFilters,
   pickQuickArtists,
+  songChordIdentities,
 } from './songFilters';
 import type { Song } from '../types';
 
@@ -67,6 +69,39 @@ describe('duration filters', () => {
     expect(matchesSongFilters(d(240), f)).toBe(true);
     expect(matchesSongFilters(d(300), f)).toBe(false);
     expect(matchesSongFilters(d(undefined), f)).toBe(false);
+  });
+});
+
+describe('chord learning filters', () => {
+  const chordSong = (id: string, chordpro: string) => ({ id, title: id, chordpro }) as Song;
+  const easy = chordSong('easy', '[C]one [G]two [Am]three [C]again');
+  const harder = chordSong('harder', '[C]one [G]two [F]three');
+  const enharmonic = chordSong('enharmonic', '[C#m]one [Dbm]two');
+
+  it('finds songs playable with only the entered chords', () => {
+    const filters = { ...EMPTY_SONG_FILTERS, knownChords: ['C', 'G', 'Am'] };
+    expect(matchesSongFilters(easy, filters)).toBe(true);
+    expect(matchesSongFilters(harder, filters)).toBe(false);
+  });
+
+  it('treats enharmonic spellings as the same known chord', () => {
+    const filters = { ...EMPTY_SONG_FILTERS, knownChords: ['Dbm'] };
+    expect(matchesSongFilters(enharmonic, filters)).toBe(true);
+  });
+
+  it('buckets deduplicated unique-chord counts', () => {
+    expect(songChordIdentities(enharmonic)).toHaveLength(1);
+    expect(songChordIdentities(easy)).toHaveLength(3);
+    expect(matchesSongFilters(easy, { ...EMPTY_SONG_FILTERS, chordCounts: ['oneToThree'] })).toBe(true);
+    expect(matchesSongFilters(harder, { ...EMPTY_SONG_FILTERS, chordCounts: ['oneToThree'] })).toBe(true);
+    expect(matchesSongFilters(easy, { ...EMPTY_SONG_FILTERS, chordCounts: ['fourToFive'] })).toBe(false);
+  });
+
+  it('parses beginner chord input and legacy stored filters defensively', () => {
+    expect(parseKnownChordInput(' c g, am; c/g chorus ')).toEqual(['C', 'G', 'Am', 'C/G']);
+    expect(parseStoredFilters('{"keys":["C"]}').knownChords).toEqual([]);
+    expect(parseStoredFilters('{"knownChords":["c","bogus"],"chordCounts":["oneToThree","bogus"]}'))
+      .toMatchObject({ knownChords: ['C'], chordCounts: ['oneToThree'] });
   });
 });
 

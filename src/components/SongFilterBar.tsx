@@ -33,6 +33,8 @@ export default function SongFilterBar({ filters, onChange, artistOptions, quickA
         ...filters.duration.map((v) => ({ group: 'duration' as const, value: v, label: DURATION_BUCKETS.some((b) => b.id === v) ? t(`songFilters.duration.${v}`) : v })),
         ...filters.artists.map((v) => ({ group: 'artists' as const, value: v, label: artistLabel(v) })),
         ...filters.has.map((v) => ({ group: 'has' as const, value: v, label: HAS_OPTIONS.some((o) => o.id === v) ? t(`songFilters.hasChip.${v}`) : v })),
+        ...filters.knownChords.map((v) => ({ group: 'knownChords' as const, value: v, label: v })),
+        ...filters.chordCounts.map((v) => ({ group: 'chordCounts' as const, value: v, label: CHORD_COUNT_BUCKETS.some((b) => b.id === v) ? t(`songFilters.chordCounts.${v}`) : v })),
       ];
   const quick = quickArtists.filter((a) => !filters.artists.includes(a.key));
 

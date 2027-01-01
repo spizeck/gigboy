@@ -105,7 +105,8 @@
     "allGigs": "Todos los conciertos",
     "tourNamePlaceholder": "Nombre de la gira...",
     "resizeSidebar": "Cambiar el ancho de la barra lateral",
-    "resizeHint": "Arrastra para cambiar el tamaño · doble clic para ajustar a los nombres"
+    "resizeHint": "Arrastra para cambiar el tamaño · doble clic para ajustar a los nombres",
+    "keyboardChords": "Acordes de teclado"
   },
   "login": {
     "pageTitle": "Iniciar sesión",
@@ -226,8 +227,8 @@
       "title": "Preferencias",
       "songs": "Canciones",
       "concertMode": "Modo concierto",
-      "chordDiagrams": "Diagramas de acordes",
-      "chordDiagramsHint": "El instrumento cuyo diagrama aparece al tocar un acorde, en la página de la canción y en el modo concierto. Elige Ninguno para que los acordes no se puedan tocar.",
+      "chordDiagrams": "Vista de instrumento",
+      "chordDiagramsHint": "Elige la vista de instrumento que usas en la página de la canción y en el modo concierto. Voz muestra solo la letra; Ninguno hace que los acordes no se puedan tocar.",
       "chordNames": "Nombres de los acordes",
       "chordNamesHint": "Escribe los acordes con letras (C D E) o en solfeo (Do Re Mi), en la página de la canción y en el modo concierto.",
       "chordNameKinds": {
@@ -238,7 +239,8 @@
         "guitar": "Guitarra",
         "ukulele": "Ukelele",
         "piano": "Piano",
-        "none": "Ninguno"
+        "none": "Ninguno",
+        "vocals": "Voz"
       },
       "beatOneColor": "Color del primer tiempo",
       "beatOneColorHint": "El color del primer tiempo de cada compás en el destello del pulso.",
@@ -391,7 +393,10 @@
       "oneToThree": "1–3 chords",
       "fourToFive": "4–5 chords",
       "sixPlus": "6+ chords"
-    }
+    },
+    "knownChords": "Acordes que sé",
+    "knownChordsPlaceholder": "C G Am F",
+    "knownChordsHint": "Muestra canciones que solo usan estos acordes. Pulsa Enter para aplicar."
   },
   "songMeta": {
     "key": "Tonalidad: {{key}}",
@@ -506,7 +511,10 @@
     "arrangerCredit": "Arreglo: {{name}}",
     "albumCredit": "Álbum: {{album}}",
     "copyrightCredit": "Copyright {{copyright}}",
-    "ccliCredit": "CCLI {{ccli}}"
+    "ccliCredit": "CCLI {{ccli}}",
+    "keyboardChords": "Acordes de piano",
+    "showKeyboardChords": "Mostrar acordes de piano",
+    "hideKeyboardChords": "Ocultar acordes de piano"
   },
   "songForm": {
     "discardConfirm": "¿Descartar esta canción?",
@@ -822,7 +830,10 @@
     "holdBars_many": "{{count}} compases",
     "holdSeconds_one": "{{count}} s",
     "holdSeconds_other": "{{count}} s",
-    "holdSeconds_many": "{{count}} s"
+    "holdSeconds_many": "{{count}} s",
+    "pianoDiagramLabel": "Diagrama de piano para {{chord}}",
+    "leftHand": "Mano izquierda",
+    "rightHand": "Mano derecha"
   },
   "tabs": {
     "stop": "Detener",
@@ -1052,7 +1063,10 @@
     "breakNextSet": "El set {{number}} empieza con",
     "breakStartSet": "Empezar set {{number}}",
     "startBreakAria": "Empezar {{label}}",
-    "thenSong": "después {{title}}"
+    "thenSong": "después {{title}}",
+    "keyboardChords": "Acordes de piano",
+    "showKeyboardChords": "Mostrar acordes de piano",
+    "hideKeyboardChords": "Ocultar acordes de piano"
   },
   "bandDetail": {
     "band": "Banda",
@@ -2063,6 +2077,36 @@
         "name": "TheZachAttack01 songbook",
         "description": "Colección pública de GitHub con archivos .pro/.cho. Code → Download ZIP de GitHub sirve como descarga masiva; no se indica licencia ni derechos de redistribución."
       }
+    }
+  },
+  "keyboard": {
+    "panelTitle": "Acordes de piano",
+    "panelHint": "La mano izquierda toca el bajo. La mano derecha toca el acorde.",
+    "closePanel": "Cerrar el panel de acordes de piano",
+    "showChord": "Mostrar el diagrama de piano de {{chord}}",
+    "diagramLabel": "Diagrama de piano para {{chord}}",
+    "leftHand": "Mano izquierda",
+    "rightHand": "Mano derecha",
+    "unsupported": "Este acorde es demasiado complejo para mostrarlo con seguridad.",
+    "referenceTitle": "Acordes de teclado",
+    "referenceSubtitle": "Elige un acorde y ve una forma sencilla de tocarlo.",
+    "rootNote": "Nota fundamental",
+    "chordType": "Tipo de acorde",
+    "bassNote": "Nota de bajo",
+    "rootBass": "Igual que la fundamental",
+    "fingeringHint": "Los números son dedos sugeridos de la mano derecha cuando se muestran.",
+    "types": {
+      "major": "Mayor",
+      "minor": "Menor",
+      "seventh": "Séptima",
+      "majorSeventh": "Séptima mayor",
+      "minorSeventh": "Séptima menor",
+      "sus2": "Suspendido 2",
+      "sus4": "Suspendido 4",
+      "diminished": "Disminuido",
+      "diminishedSeventh": "Séptima disminuida",
+      "halfDiminished": "Semidisminuido",
+      "augmented": "Aumentado"
     }
   }
 }

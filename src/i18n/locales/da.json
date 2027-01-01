@@ -105,7 +105,8 @@
     "allGigs": "Alle koncerter",
     "tourNamePlaceholder": "Navn på turné...",
     "resizeSidebar": "Tilpas sidepanelets bredde",
-    "resizeHint": "Træk for at ændre størrelse · dobbeltklik for at tilpasse til navnene"
+    "resizeHint": "Træk for at ændre størrelse · dobbeltklik for at tilpasse til navnene",
+    "keyboardChords": "Keyboardakkorder"
   },
   "login": {
     "pageTitle": "Log ind",
@@ -226,8 +227,8 @@
       "title": "Indstillinger",
       "songs": "Sange",
       "concertMode": "Koncerttilstand",
-      "chordDiagrams": "Akkorddiagrammer",
-      "chordDiagramsHint": "Det instrument, hvis diagram vises, når du trykker på en akkord, på sangsiden og i koncerttilstand. Vælg Ingen, hvis akkorderne ikke skal kunne trykkes på.",
+      "chordDiagrams": "Instrumentvisning",
+      "chordDiagramsHint": "Vælg den instrumentvisning, du bruger på sangsiden og i koncerttilstand. Vokal viser kun teksten; Ingen gør, at akkorderne ikke kan trykkes på.",
       "chordNames": "Akkordnavne",
       "chordNamesHint": "Skriv akkorderne med bogstaver (C D E) eller som solfège (Do Re Mi), på sangsiden og i koncerttilstand.",
       "chordNameKinds": {
@@ -238,7 +239,8 @@
         "guitar": "Guitar",
         "ukulele": "Ukulele",
         "piano": "Klaver",
-        "none": "Ingen"
+        "none": "Ingen",
+        "vocals": "Vokal"
       },
       "beatOneColor": "Farve på slag ét",
       "beatOneColorHint": "Farven på første slag i hver takt i taktblinket.",
@@ -388,7 +390,10 @@
       "oneToThree": "1–3 chords",
       "fourToFive": "4–5 chords",
       "sixPlus": "6+ chords"
-    }
+    },
+    "knownChords": "Akkorder jeg kender",
+    "knownChordsPlaceholder": "C G Am F",
+    "knownChordsHint": "Viser sange, der kun bruger disse akkorder. Tryk Enter for at anvende."
   },
   "songMeta": {
     "key": "Toneart: {{key}}",
@@ -498,7 +503,10 @@
     "arrangerCredit": "Arrangeret af {{name}}",
     "albumCredit": "Album: {{album}}",
     "copyrightCredit": "Copyright {{copyright}}",
-    "ccliCredit": "CCLI {{ccli}}"
+    "ccliCredit": "CCLI {{ccli}}",
+    "keyboardChords": "Klaverakkorder",
+    "showKeyboardChords": "Vis klaverakkorder",
+    "hideKeyboardChords": "Skjul klaverakkorder"
   },
   "songForm": {
     "discardConfirm": "Kassér denne sang?",
@@ -805,7 +813,10 @@
     "holdBars_one": "{{count}} takt",
     "holdBars_other": "{{count}} takter",
     "holdSeconds_one": "{{count}} s",
-    "holdSeconds_other": "{{count}} s"
+    "holdSeconds_other": "{{count}} s",
+    "pianoDiagramLabel": "Klaverdiagram for {{chord}}",
+    "leftHand": "Venstre hånd",
+    "rightHand": "Højre hånd"
   },
   "tabs": {
     "stop": "Stop",
@@ -1031,7 +1042,10 @@
     "breakNextSet": "Sæt {{number}} åbner med",
     "breakStartSet": "Start sæt {{number}}",
     "startBreakAria": "Start {{label}}",
-    "thenSong": "derefter {{title}}"
+    "thenSong": "derefter {{title}}",
+    "keyboardChords": "Klaverakkorder",
+    "showKeyboardChords": "Vis klaverakkorder",
+    "hideKeyboardChords": "Skjul klaverakkorder"
   },
   "bandDetail": {
     "band": "Band",
@@ -2000,6 +2014,36 @@
         "name": "TheZachAttack01 songbook",
         "description": "Offentlig GitHub-samling med .pro/.cho-filer. GitHubs Code → Download ZIP virker til massedownload; ingen licens eller videredistributionsrett er oplyst."
       }
+    }
+  },
+  "keyboard": {
+    "panelTitle": "Klaverakkorder",
+    "panelHint": "Venstre hånd spiller bassen. Højre hånd spiller akkorden.",
+    "closePanel": "Luk klaverakkordpanelet",
+    "showChord": "Vis klaverdiagram for {{chord}}",
+    "diagramLabel": "Klaverdiagram for {{chord}}",
+    "leftHand": "Venstre hånd",
+    "rightHand": "Højre hånd",
+    "unsupported": "Denne akkord er for kompleks til at blive vist sikkert.",
+    "referenceTitle": "Keyboardakkorder",
+    "referenceSubtitle": "Vælg en akkord og se én enkel måde at spille den på.",
+    "rootNote": "Grundtone",
+    "chordType": "Akkordtype",
+    "bassNote": "Basstone",
+    "rootBass": "Samme som grundtonen",
+    "fingeringHint": "Tallene er foreslåtte fingre til højre hånd, når de vises.",
+    "types": {
+      "major": "Dur",
+      "minor": "Mol",
+      "seventh": "Septim",
+      "majorSeventh": "Stor septim",
+      "minorSeventh": "Lille septim",
+      "sus2": "Sus2",
+      "sus4": "Sus4",
+      "diminished": "Formindsket",
+      "diminishedSeventh": "Formindsket septim",
+      "halfDiminished": "Halvformindsket",
+      "augmented": "Forstørret"
     }
   }
 }

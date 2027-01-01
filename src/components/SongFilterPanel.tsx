@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { languageName } from '../utils/languages';
 import {
   BPM_BUCKETS,
   CHORD_COUNT_BUCKETS,
   DURATION_BUCKETS,
+  parseKnownChordInput,
   HAS_OPTIONS,
   EMPTY_SONG_FILTERS,
   countActiveFilters,
@@ -30,6 +31,21 @@ export default function SongFilterPanel({ songs, filters, onChange, resultCount,
   const { t } = useTranslation();
   const options = useMemo(() => getFilterOptions(songs, languageName), [songs]);
   const activeCount = countActiveFilters(filters);
+  const generatedId = useId();
+  const filterId = id ?? generatedId;
+  const [knownChordsDraft, setKnownChordsDraft] = useState(filters.knownChords.join(' '));
+  const knownChordsDirtyRef = useRef(false);
+
+  useEffect(() => {
+    if (!knownChordsDirtyRef.current) setKnownChordsDraft(filters.knownChords.join(' '));
+  }, [filters.knownChords]);
+
+  const commitKnownChords = () => {
+    knownChordsDirtyRef.current = false;
+    const knownChords = parseKnownChordInput(knownChordsDraft);
+    setKnownChordsDraft(knownChords.join(' '));
+    if (knownChords.join('\n') !== filters.knownChords.join('\n')) onChange({ ...filters, knownChords });
+  };
   function toggle(group: keyof SongFilters, value: string) {
     const current = filters[group];
     onChange({
@@ -72,8 +88,31 @@ export default function SongFilterPanel({ songs, filters, onChange, resultCount,
           ))}
         </div>
       )}
-      {options.chords.length > 0 && (
+      {(options.hasChords || options.chords.length > 0) && (
         <>
+          <div className="song-filter-group song-filter-group--known-chords">
+            <label className="song-filter-label" htmlFor={`${filterId}-known-chords`}>
+              {t('songFilters.knownChords')}
+            </label>
+            <input
+              id={`${filterId}-known-chords`}
+              className="song-filter-known-chords-input"
+              value={knownChordsDraft}
+              onChange={(event) => {
+                knownChordsDirtyRef.current = true;
+                setKnownChordsDraft(event.target.value);
+              }}
+              onBlur={commitKnownChords}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur();
+              }}
+              placeholder={t('songFilters.knownChordsPlaceholder')}
+              aria-describedby={`${filterId}-known-chords-hint`}
+            />
+            <span className="song-filter-hint" id={`${filterId}-known-chords-hint`}>
+              {t('songFilters.knownChordsHint')}
+            </span>
+          </div>
           <div className="song-filter-group">
             <span className="song-filter-label">{t('songFilters.chordCount')}</span>
             {CHORD_COUNT_BUCKETS.map((bucket) => (
@@ -88,20 +127,22 @@ export default function SongFilterPanel({ songs, filters, onChange, resultCount,
               </button>
             ))}
           </div>
-          <div className="song-filter-group">
-            <span className="song-filter-label">{t('songFilters.usesChords')}</span>
-            {options.chords.map((chord) => (
-              <button
-                key={chord}
-                type="button"
-                className="song-filter-chip"
-                aria-pressed={filters.chords.includes(chord)}
-                onClick={() => toggle('chords', chord)}
-              >
-                {chord}
-              </button>
-            ))}
-          </div>
+          {options.chords.length > 0 && (
+            <div className="song-filter-group">
+              <span className="song-filter-label">{t('songFilters.usesChords')}</span>
+              {options.chords.map((chord) => (
+                <button
+                  key={chord}
+                  type="button"
+                  className="song-filter-chip"
+                  aria-pressed={filters.chords.includes(chord)}
+                  onClick={() => toggle('chords', chord)}
+                >
+                  {chord}
+                </button>
+              ))}
+            </div>
+          )}
         </>
       )}
       {options.hasTempo && (
@@ -156,7 +197,7 @@ export default function SongFilterPanel({ songs, filters, onChange, resultCount,
         <div className="song-filter-footer">
           <span>
             {t('songFilters.resultCount', { count: resultCount, total: songs.length })}
-            {filters.keys.length > 0 || filters.chordCounts.length > 0 || filters.chords.length > 0 || filters.bpm.length > 0 || filters.duration.length > 0 ? t('songFilters.hiddenNote') : ''}
+            {filters.keys.length > 0 || filters.chordCounts.length > 0 || filters.chords.length > 0 || filters.knownChords.length > 0 || filters.bpm.length > 0 || filters.duration.length > 0 ? t('songFilters.hiddenNote') : ''}
           </span>
           <button type="button" className="song-filter-clear" onClick={() => onChange(EMPTY_SONG_FILTERS)}>
             {t('songFilters.clearAll')}
