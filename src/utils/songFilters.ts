@@ -1,6 +1,7 @@
 import type { Song } from '../types';
 import type { SongBadgeCounts } from '../hooks/useSongListBadges';
 import { extractTabBlocks } from './tabParser';
+import { CHORD_TOKEN_RE, normalizeChordSymbols } from './chordGrammar';
 
 export interface BpmBucket {
   id: string;
@@ -14,6 +15,20 @@ export const BPM_BUCKETS: BpmBucket[] = [
   { id: 'mid', label: 'Mid · 80–109', min: 80, max: 110 },
   { id: 'upbeat', label: 'Upbeat · 110–139', min: 110, max: 140 },
   { id: 'fast', label: 'Fast · 140+', min: 140, max: Infinity },
+];
+
+export interface ChordCountBucket {
+  id: string;
+  label: string;
+  /** Unique chord count, min inclusive, max exclusive. */
+  min: number;
+  max: number;
+}
+
+export const CHORD_COUNT_BUCKETS: ChordCountBucket[] = [
+  { id: 'oneToThree', label: '1–3 chords', min: 1, max: 4 },
+  { id: 'fourToFive', label: '4–5 chords', min: 4, max: 6 },
+  { id: 'sixPlus', label: '6+ chords', min: 6, max: Infinity },
 ];
 
 export interface DurationBucket {
@@ -64,6 +79,31 @@ export function normalizeArtist(raw?: string): string | undefined {
   return key || undefined;
 }
 
+
+function normalizeExtractedChord(raw: string): string | undefined {
+  const chord = normalizeChordSymbols(raw.trim());
+  if (!CHORD_TOKEN_RE.test(chord) || /^N\.?C\.?$/i.test(chord)) return undefined;
+  const upperRoot = chord.charAt(0).toUpperCase() + chord.slice(1);
+  const slash = upperRoot.lastIndexOf('/');
+  return slash >= 0 && slash + 1 < upperRoot.length
+    ? `${upperRoot.slice(0, slash + 1)}${upperRoot.charAt(slash + 1).toUpperCase()}${upperRoot.slice(slash + 2)}`
+    : upperRoot;
+}
+
+/** Distinct playable chords written in a song's ChordPro chart, in first-use order. */
+export function extractSongChords(chordpro: string | undefined): string[] {
+  const chords: string[] = [];
+  const seen = new Set<string>();
+  for (const match of (chordpro ?? '').matchAll(/\[([^\]]+)\]/g)) {
+    const chord = normalizeExtractedChord(match[1]);
+    if (chord && !seen.has(chord)) {
+      seen.add(chord);
+      chords.push(chord);
+    }
+  }
+  return chords;
+}
+
 export interface HasOption {
   id: 'tabs' | 'recordings' | 'notes' | 'attachments';
   label: string;
@@ -94,16 +134,20 @@ export interface SongFilters {
   keys: string[];
   bpm: string[];
   duration: string[];
+  /** Unique-chord-count buckets (see CHORD_COUNT_BUCKETS). */
+  chordCounts: string[];
+  /** Exact chords the song must contain; every selected chord must be present. */
+  chords: string[];
   /** Normalized artist keys (see normalizeArtist). */
   artists: string[];
   /** Content the song must have (see HAS_OPTIONS); a song must have all selected. */
   has: string[];
 }
 
-export const EMPTY_SONG_FILTERS: SongFilters = { languages: [], keys: [], bpm: [], duration: [], artists: [], has: [] };
+export const EMPTY_SONG_FILTERS: SongFilters = { languages: [], keys: [], chordCounts: [], chords: [], bpm: [], duration: [], artists: [], has: [] };
 
 export function countActiveFilters(filters: SongFilters): number {
-  return filters.languages.length + filters.keys.length + filters.bpm.length + filters.duration.length + filters.artists.length + filters.has.length;
+  return filters.languages.length + filters.keys.length + filters.chordCounts.length + filters.chords.length + filters.bpm.length + filters.duration.length + filters.artists.length + filters.has.length;
 }
 
 /** AND across filter groups, OR within a group (except "has", where every selection must hold). */
@@ -114,6 +158,16 @@ export function matchesSongFilters(song: Song, filters: SongFilters, counts?: So
   if (filters.keys.length > 0) {
     const key = normalizeKey(song.key);
     if (!key || !filters.keys.includes(key)) return false;
+  }
+  if (filters.chordCounts.length > 0 || filters.chords.length > 0) {
+    const chords = extractSongChords(song.chordpro);
+    if (filters.chordCounts.length > 0) {
+      const inBucket = CHORD_COUNT_BUCKETS.some((bucket) => (
+        filters.chordCounts.includes(bucket.id) && chords.length >= bucket.min && chords.length < bucket.max
+      ));
+      if (!inBucket) return false;
+    }
+    if (!filters.chords.every((chord) => chords.includes(chord))) return false;
   }
   if (filters.bpm.length > 0) {
     const tempo = song.tempo;
@@ -144,6 +198,8 @@ export function parseStoredFilters(raw: string | null): SongFilters {
     return {
       languages: strings(parsed.languages),
       keys: strings(parsed.keys),
+      chordCounts: strings(parsed.chordCounts).filter((id) => CHORD_COUNT_BUCKETS.some((bucket) => bucket.id === id)),
+      chords: strings(parsed.chords),
       bpm: strings(parsed.bpm),
       duration: strings(parsed.duration),
       artists: strings(parsed.artists),
@@ -165,6 +221,7 @@ export interface ArtistOption {
 export interface SongFilterOptions {
   languages: string[];
   keys: string[];
+  chords: string[];
   hasTempo: boolean;
   hasDuration: boolean;
   /** Most songs first, then A → Z. */
@@ -187,7 +244,8 @@ export function getFilterOptions(songs: Song[], languageLabel: (code: string) =>
     } else byArtist.set(key, { key, label: song.artist!.trim(), count: 1, latest: added });
   }
   const artists = [...byArtist.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-  return { languages, keys, hasTempo: songs.some((s) => s.tempo), hasDuration: songs.some((s) => s.durationSeconds), artists };
+  const chords = [...new Set(songs.flatMap((song) => extractSongChords(song.chordpro)))].sort((a, b) => a.localeCompare(b));
+  return { languages, keys, chords, hasTempo: songs.some((s) => s.tempo), hasDuration: songs.some((s) => s.durationSeconds), artists };
 }
 
 /** How often each artist key has been filtered/searched for in a list. */

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { languageName } from '../utils/languages';
 import {
   BPM_BUCKETS,
+  CHORD_COUNT_BUCKETS,
   DURATION_BUCKETS,
   HAS_OPTIONS,
   EMPTY_SONG_FILTERS,
@@ -71,6 +72,38 @@ export default function SongFilterPanel({ songs, filters, onChange, resultCount,
           ))}
         </div>
       )}
+      {options.chords.length > 0 && (
+        <>
+          <div className="song-filter-group">
+            <span className="song-filter-label">{t('songFilters.chordCount')}</span>
+            {CHORD_COUNT_BUCKETS.map((bucket) => (
+              <button
+                key={bucket.id}
+                type="button"
+                className="song-filter-chip"
+                aria-pressed={filters.chordCounts.includes(bucket.id)}
+                onClick={() => toggle('chordCounts', bucket.id)}
+              >
+                {t(`songFilters.chordCounts.${bucket.id}`)}
+              </button>
+            ))}
+          </div>
+          <div className="song-filter-group">
+            <span className="song-filter-label">{t('songFilters.usesChords')}</span>
+            {options.chords.map((chord) => (
+              <button
+                key={chord}
+                type="button"
+                className="song-filter-chip"
+                aria-pressed={filters.chords.includes(chord)}
+                onClick={() => toggle('chords', chord)}
+              >
+                {chord}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {options.hasTempo && (
         <div className="song-filter-group">
           <span className="song-filter-label">{t('songFilters.bpmLabel')}</span>
@@ -123,7 +156,7 @@ export default function SongFilterPanel({ songs, filters, onChange, resultCount,
         <div className="song-filter-footer">
           <span>
             {t('songFilters.resultCount', { count: resultCount, total: songs.length })}
-            {filters.keys.length > 0 || filters.bpm.length > 0 || filters.duration.length > 0 ? t('songFilters.hiddenNote') : ''}
+            {filters.keys.length > 0 || filters.chordCounts.length > 0 || filters.chords.length > 0 || filters.bpm.length > 0 || filters.duration.length > 0 ? t('songFilters.hiddenNote') : ''}
           </span>
           <button type="button" className="song-filter-clear" onClick={() => onChange(EMPTY_SONG_FILTERS)}>
             {t('songFilters.clearAll')}

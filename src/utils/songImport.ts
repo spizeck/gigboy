@@ -5,7 +5,13 @@ import { parsePastedSong } from './chordFormatParser';
 import { parseSongFile } from './parseSongFile';
 import { readSongbookProBackup, SONGBOOK_PRO_DATA_FILE } from './songbookProImport';
 
-const SONG_TEXT_EXTENSIONS = ['.txt', '.md', '.chordpro', '.pro', '.cho', '.crd', '.lyrics', '.onsong'] as const;
+const SONG_TEXT_EXTENSIONS = ['.txt', '.md', '.chordpro', '.chopro', '.pro', '.cho', '.crd', '.lyrics', '.onsong'] as const;
+
+/** Text charts are small; these limits keep a mistaken or hostile archive from exhausting the browser. */
+export const MAX_SONG_IMPORT_FILE_BYTES = 1024 * 1024;
+export const MAX_SONG_IMPORT_ARCHIVE_BYTES = 25 * 1024 * 1024;
+export const MAX_SONG_IMPORT_ARCHIVE_ENTRIES = 500;
+export const MAX_SONG_IMPORT_ARCHIVE_TEXT_BYTES = 10 * 1024 * 1024;
 
 export type ImportedSongDraft = {
   title: string;
@@ -65,6 +71,7 @@ export const SONG_TEXT_IMPORT_ACCEPT = [
   '.txt',
   '.md',
   '.chordpro',
+  '.chopro',
   '.pro',
   '.cho',
   '.crd',
@@ -121,7 +128,14 @@ export async function parseImportedSongFile(file: File): Promise<ImportedSongDra
   if (!supportsTextImport(file)) {
     throw new Error(i18n.t('importErrors.onlyTextSongFilesAreSupported'));
   }
-  return parseImportedSongText(file.name, await file.text());
+  if (typeof file.size === 'number' && file.size > MAX_SONG_IMPORT_FILE_BYTES) {
+    throw new Error(i18n.t('importErrors.fileTooLarge', { limit: '1 MB' }));
+  }
+  const raw = await file.text();
+  if (raw.length > MAX_SONG_IMPORT_FILE_BYTES) {
+    throw new Error(i18n.t('importErrors.fileTooLarge', { limit: '1 MB' }));
+  }
+  return parseImportedSongText(file.name, raw);
 }
 
 export interface ExpandedSongImport {
@@ -146,7 +160,17 @@ export interface ExpandSongImportResult {
   errors: Array<{ name: string; message: string }>;
 }
 
+function zipEntryUncompressedSize(entry: JSZip.JSZipObject): number | undefined {
+  const size = (entry as unknown as { _data?: { uncompressedSize?: unknown } })._data?.uncompressedSize;
+  return typeof size === 'number' && Number.isFinite(size) ? size : undefined;
+}
+
 async function expandZipArchive(file: File, result: ExpandSongImportResult): Promise<void> {
+  if (typeof file.size === 'number' && file.size > MAX_SONG_IMPORT_ARCHIVE_BYTES) {
+    result.errors.push({ name: file.name, message: i18n.t('importErrors.archiveTooLarge', { limit: '25 MB' }) });
+    return;
+  }
+
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(await file.arrayBuffer());
@@ -161,18 +185,36 @@ async function expandZipArchive(file: File, result: ExpandSongImportResult): Pro
   }
 
   const entries = Object.values(zip.files).filter(
-    (entry) => !entry.dir && hasTextSongExtension(entry.name) && !entry.name.split('/').pop()!.startsWith('.'),
+    (entry) => !entry.dir
+      && hasTextSongExtension(entry.name)
+      && !entry.name.startsWith('__MACOSX/')
+      && !entry.name.split('/').pop()!.startsWith('.'),
   );
 
   if (entries.length === 0) {
     result.errors.push({ name: file.name, message: i18n.t('importErrors.noSongFilesFoundInsideThis') });
     return;
   }
+  if (entries.length > MAX_SONG_IMPORT_ARCHIVE_ENTRIES) {
+    result.errors.push({ name: file.name, message: i18n.t('importErrors.archiveHasTooManyFiles', { count: MAX_SONG_IMPORT_ARCHIVE_ENTRIES }) });
+    return;
+  }
 
+  const declaredSize = entries.reduce((sum, entry) => sum + (zipEntryUncompressedSize(entry) ?? 0), 0);
+  if (declaredSize > MAX_SONG_IMPORT_ARCHIVE_TEXT_BYTES) {
+    result.errors.push({ name: file.name, message: i18n.t('importErrors.archiveContentsTooLarge', { limit: '10 MB' }) });
+    return;
+  }
+
+  let extractedSize = 0;
   for (const entry of entries) {
-    const label = `${file.name} › ${entry.name.split('/').pop()}`;
+    const label = `${file.name} › ${entry.name}`;
     try {
       const raw = await entry.async('string');
+      extractedSize += raw.length;
+      if (raw.length > MAX_SONG_IMPORT_FILE_BYTES || extractedSize > MAX_SONG_IMPORT_ARCHIVE_TEXT_BYTES) {
+        throw new Error(i18n.t('importErrors.archiveContentsTooLarge', { limit: '10 MB' }));
+      }
       result.items.push({ name: label, draft: parseImportedSongText(entry.name, raw) });
     } catch (err) {
       result.errors.push({ name: label, message: err instanceof Error ? err.message : i18n.t('importErrors.failedToParse') });

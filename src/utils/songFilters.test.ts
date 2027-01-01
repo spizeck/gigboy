@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   EMPTY_SONG_FILTERS,
+  extractSongChords,
   getFilterOptions,
   matchesSongFilters,
   normalizeKey,
@@ -77,5 +78,33 @@ describe('normalizeKey', () => {
     expect(normalizeKey('H')).toBe('B');
     expect(normalizeKey('Hm')).toBe('Bm');
     expect(normalizeKey('X')).toBeUndefined();
+  });
+});
+
+describe('chord discovery filters', () => {
+  const chart = '{title: Test}\n[C]hi [G7]there [Am]now [G7]again [C/G]bass [N.C.]stop';
+
+  it('extracts distinct playable chords in first-use order', () => {
+    expect(extractSongChords(chart)).toEqual(['C', 'G7', 'Am', 'C/G']);
+    expect(extractSongChords('[Verse]\n[Bbmaj7]x')).toEqual(['Bbmaj7']);
+  });
+
+  it('filters by transparent unique-chord-count buckets', () => {
+    const simple = { id: 'a', title: 'simple', chordpro: '[C]one [G]two [F]three' } as Song;
+    const complex = { id: 'b', title: 'complex', chordpro: '[C]one [G]two [F]three [Am]four' } as Song;
+    const filters = { ...EMPTY_SONG_FILTERS, chordCounts: ['oneToThree'] };
+    expect(matchesSongFilters(simple, filters)).toBe(true);
+    expect(matchesSongFilters(complex, filters)).toBe(false);
+  });
+
+  it('requires every selected chord and derives chord options from library songs', () => {
+    const song = { id: 'a', title: 'song', chordpro: '[C]one [G]two [F]three' } as Song;
+    expect(matchesSongFilters(song, { ...EMPTY_SONG_FILTERS, chords: ['C', 'F'] })).toBe(true);
+    expect(matchesSongFilters(song, { ...EMPTY_SONG_FILTERS, chords: ['C', 'D'] })).toBe(false);
+    expect(getFilterOptions([song]).chords).toEqual(['C', 'F', 'G']);
+  });
+
+  it('drops unknown stored chord-count buckets', () => {
+    expect(parseStoredFilters('{"chordCounts":["oneToThree","bogus"],"chords":["C"]}').chordCounts).toEqual(['oneToThree']);
   });
 });
