@@ -17,6 +17,7 @@ export interface SongImportSummary {
   replaced: number;
   skipped: number;
   setlistsImported: number;
+  setlistsUpdated?: number;
   attachmentsFailed: number;
   failures: Array<{ name: string; message: string }>;
 }
@@ -260,6 +261,7 @@ export default function SongImportModal({
                 <li>{t('songImport.summary.replaced', { count: summary.replaced })}</li>
                 <li>{t('songImport.summary.skipped', { count: summary.skipped })}</li>
                 {summary.setlistsImported > 0 && <li>{t('songImport.summary.setlists', { count: summary.setlistsImported })}</li>}
+                {(summary.setlistsUpdated ?? 0) > 0 && <li>{t('songImport.summary.setlistsUpdated', { count: summary.setlistsUpdated })}</li>}
                 {summary.attachmentsFailed > 0 && <li>{t('songImport.summary.attachmentsFailed', { count: summary.attachmentsFailed })}</li>}
               </ul>
               {summary.failures.length > 0 && (

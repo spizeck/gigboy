@@ -2028,7 +2028,9 @@
       "attachmentsFailed_many": "Impossibile caricare {{count}} allegati",
       "failed_one": "{{count}} errore",
       "failed_other": "{{count}} errori",
-      "failed_many": "{{count}} errori"
+      "failed_many": "{{count}} errori",
+      "setlistsUpdated_one": "{{count}} scaletta aggiornata",
+      "setlistsUpdated_other": "{{count}} scalette aggiornate"
     },
     "reviewWrongBand": "Questa revisione appartiene a un’altra band. Scegli di nuovo i file.",
     "setlistMissingSongs": "Impossibile importare {{count}} brani referenziati."

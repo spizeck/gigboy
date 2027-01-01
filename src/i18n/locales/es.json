@@ -2027,7 +2027,9 @@
       "attachmentsFailed_many": "No se pudieron subir {{count}} adjuntos",
       "failed_one": "{{count}} error",
       "failed_other": "{{count}} errores",
-      "failed_many": "{{count}} errores"
+      "failed_many": "{{count}} errores",
+      "setlistsUpdated_one": "{{count}} lista actualizada",
+      "setlistsUpdated_other": "{{count}} listas actualizadas"
     },
     "reviewWrongBand": "Esta revisión pertenece a otra banda. Elige los archivos de nuevo.",
     "setlistMissingSongs": "No se pudieron importar {{count}} canciones referenciadas."

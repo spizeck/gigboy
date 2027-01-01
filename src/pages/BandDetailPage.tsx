@@ -420,6 +420,7 @@ export default function BandDetailPage() {
     // SongbookPro backups can carry setlists. Import them after the song pass so refs point
     // at either the new song or the existing library song the duplicate review resolved to.
     let setlistsImported = 0;
+    let setlistsUpdated = 0;
     for (const setlist of songImportReview.setlists) {
       const songIds: string[] = [];
       const songNotes: Record<string, string> = {};
@@ -443,12 +444,29 @@ export default function BandDetailPage() {
         failures.push({ name: setlist.name, message: t('songImport.setlistMissingSongs', { count: missingRefs.size }) });
       }
       const normalizedName = setlist.name.trim().toLowerCase();
-      const alreadyImported = bandSetlists.some((existingSetlist) =>
+      const matchingSetlist = bandSetlists.find((existingSetlist) =>
         existingSetlist.name.trim().toLowerCase() === normalizedName
         && existingSetlist.songIds.length === songIds.length
         && existingSetlist.songIds.every((songId, index) => songId === songIds[index])
       );
-      if (alreadyImported) continue;
+      if (matchingSetlist) {
+        // The song sequence is the setlist identity here; notes are content. Refresh changed
+        // notes instead of adding a same-named copy or silently keeping stale transpose cues.
+        const existingNotes = matchingSetlist.songNotes ?? {};
+        const noteSongIds = new Set([...Object.keys(existingNotes), ...Object.keys(songNotes)]);
+        let notesChanged = false;
+        let noteUpdateError: string | null = null;
+        for (const songId of noteSongIds) {
+          const nextNote = songNotes[songId] ?? '';
+          if ((existingNotes[songId] ?? '') === nextNote) continue;
+          notesChanged = true;
+          noteUpdateError = await updateSongNoteInBandSetlist(band.id, matchingSetlist.id, songId, nextNote);
+          if (noteUpdateError) break;
+        }
+        if (noteUpdateError) failures.push({ name: setlist.name, message: noteUpdateError });
+        else if (notesChanged) setlistsUpdated += 1;
+        continue;
+      }
 
       try {
         const { error } = await addBandSetlist(band.id, setlist.name, { songIds, songNotes });
@@ -464,6 +482,7 @@ export default function BandDetailPage() {
       replaced,
       skipped,
       setlistsImported,
+      setlistsUpdated,
       attachmentsFailed,
       failures,
     });

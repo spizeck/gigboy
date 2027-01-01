@@ -1964,7 +1964,9 @@
       "attachmentsFailed_one": "{{count}} vedhæftning kunne ikke uploades",
       "attachmentsFailed_other": "{{count}} vedhæftninger kunne ikke uploades",
       "failed_one": "{{count}} fejl",
-      "failed_other": "{{count}} fejl"
+      "failed_other": "{{count}} fejl",
+      "setlistsUpdated_one": "{{count}} sætliste opdateret",
+      "setlistsUpdated_other": "{{count}} sætlister opdateret"
     },
     "reviewWrongBand": "Denne gennemgang tilhører et andet band. Vælg filerne igen.",
     "setlistMissingSongs": "{{count}} refererede sange kunne ikke importeres."

@@ -1964,7 +1964,9 @@
       "attachmentsFailed_one": "{{count}} attachment could not be uploaded",
       "attachmentsFailed_other": "{{count}} attachments could not be uploaded",
       "failed_one": "{{count}} failure",
-      "failed_other": "{{count}} failures"
+      "failed_other": "{{count}} failures",
+      "setlistsUpdated_one": "{{count}} setlist updated",
+      "setlistsUpdated_other": "{{count}} setlists updated"
     },
     "reviewWrongBand": "This review belongs to another band. Choose the files again.",
     "setlistMissingSongs": "{{count}} referenced songs could not be imported."
