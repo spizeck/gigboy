@@ -93,10 +93,14 @@ export function parseImportedSongText(fileName: string, raw: string): ImportedSo
 
   if (hasFrontmatter) {
     const parsed = parseSongFile(raw, fallbackTitle);
+    // parseSongFile supplies 'en' for a complete Song object. An omitted frontmatter field is
+    // not the same fact, so keep it absent here and let replacement imports preserve the old language.
+    const frontmatter = raw.trimStart().split(/^---\s*$/m)[1] ?? '';
+    const hasLanguageDirective = /^\s*language\s*:/im.test(frontmatter);
     return {
       title: parsed.title || fallbackTitle,
       artist: parsed.artist,
-      language: parsed.language,
+      language: hasLanguageDirective ? parsed.language : undefined,
       secondaryLanguages: parsed.secondaryLanguages,
       tags: parsed.tags,
       key: parsed.key,

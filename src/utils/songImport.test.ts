@@ -39,6 +39,8 @@ describe('parseImportedSongText', () => {
     expect(draft.title).toBe('Test Song');
     expect(draft.artist).toBe('Someone');
     expect(draft.detectedSource).toBe('Frontmatter');
+    expect(draft.language).toBeUndefined();
+    expect(parseImportedSongText('x.chordpro', '---\ntitle: Test\nlanguage: nb\n---\n[C]hi').language).toBe('nb');
   });
 
   it('extracts ChordPro metadata while preserving lyrics, chords, sections and directives', () => {

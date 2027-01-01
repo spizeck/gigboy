@@ -331,7 +331,9 @@ export default function BandDetailPage() {
         durationSeconds: planned.draft.durationSeconds ?? existing?.durationSeconds,
         preferredTranspose: planned.draft.preferredTranspose ?? existing?.preferredTranspose,
         playbackUrl: planned.draft.playbackUrl ?? existing?.playbackUrl,
-        chordpro: planned.draft.chordpro,
+        // PDF-only backup entries have no chart; that means no replacement chart was supplied,
+        // not that the existing chart should be erased before/independently of the PDF upload.
+        chordpro: planned.draft.chordpro || existing?.chordpro || '',
         date: existing?.date,
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
