@@ -80,15 +80,11 @@ describe('parsePianoChord', () => {
   it('keeps added and extended chords within a playable four-note hand shape', () => {
     expect(rightHandNames('Cadd9')).toEqual(['C', 'D', 'E', 'G']);
     expect(rightHandNames('C9')).toEqual(['C', 'D', 'E', 'Bb']);
-    expect(rightHandNames('C7#11')).toEqual(['C', 'E', 'F#', 'Bb']);
-    expect(rightHandNames('C7b13')).toEqual(['C', 'E', 'Ab', 'Bb']);
   });
 
-  it('keeps extensions in construction order for inversions', () => {
+  it('keeps ninth extensions in construction order for inversions', () => {
     expect(parsePianoChord('Cadd9')?.rightHandIntervals).toEqual([0, 4, 7, 2]);
-    expect(parsePianoChord('Cadd#11add13')?.rightHandIntervals).toEqual([0, 4, 6, 9]);
-    expect(parsePianoChord('C7no3addb11')?.rightHandIntervals).toEqual([0, 7, 10, 4]);
-    expect(parsePianoChord('Cm7no3#9')?.rightHandIntervals).toEqual([0, 7, 10, 3]);
+    expect(parsePianoChord('C9')?.rightHandIntervals).toEqual([0, 4, 10, 2]);
   });
 
   it.each([
@@ -97,13 +93,18 @@ describe('parsePianoChord', () => {
     'Cmaj11',
     'C7b9',
     'C7#9',
+    'C7#11',
+    'C7b13',
+    'C9#13',
+    'C7no3addb11',
+    'Cm7no3#9',
   ])('fails closed for advanced or impractical chord %s', (chord) => {
     expect(isSupportedPianoChord(chord)).toBe(false);
     expect(parsePianoChord(chord)).toBeNull();
   });
 
   it('never presents more than four right-hand notes or a stretch beyond a major seventh', () => {
-    for (const chord of ['C', 'Cm7', 'Cmaj7', 'Cadd9', 'C9', 'C7#11', 'C7b13', 'F#maj7', 'Bb7']) {
+    for (const chord of ['C', 'Cm7', 'Cmaj7', 'Cadd9', 'C9', 'F#maj7', 'Bb7']) {
       const parsed = parsePianoChord(chord);
       expect(parsed, chord).not.toBeNull();
       const midi = parsed!.rightHandNotes.map((note) => note.midi);

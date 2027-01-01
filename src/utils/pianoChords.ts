@@ -101,6 +101,16 @@ function supportedQuality(quality: string): boolean {
   if (!tokens) return false;
   if (!numericMeaningIsSupported(tokens)) return false;
 
+  // Beginner diagrams intentionally stop at sixth/seventh/ninth harmony. Elevenths,
+  // thirteenths, and altered ninths can collide enharmonically inside one compact octave
+  // (for example C9#13 puts #13 on the same key as the minor seventh), so they fail closed.
+  if (tokens.some((token) => {
+    const numeric = token.match(/^(#|b)?(\d+)$/);
+    if (!numeric) return false;
+    const degree = Number(numeric[2]);
+    return degree === 11 || degree === 13 || (degree === 9 && Boolean(numeric[1]));
+  })) return false;
+
   const lower = qualityForParsing(quality);
   const minor = (lower.startsWith('m') && !lower.startsWith('maj')) || lower.startsWith('min') || lower.startsWith('-');
   const diminished = lower.includes('dim');
@@ -122,23 +132,6 @@ export function isSupportedPianoChord(chord: string): boolean {
   return Boolean(model && playableRightHandIntervals(pianoRightHandIntervals(model, quality)));
 }
 
-function extensionRank(degree: number): number {
-  if (degree === 9) return 4;
-  if (degree === 11) return 5;
-  return 6;
-}
-
-function explicitAlteredExtensionDegree(interval: number, quality: string): number | null {
-  const pitchClass = ((interval % 12) + 12) % 12;
-  const natural: Record<number, number> = { 9: 2, 11: 5, 13: 9 };
-  for (const [, accidental, degreeText] of quality.matchAll(/([b#])(9|11|13)/g)) {
-    const degree = Number(degreeText);
-    const expected = natural[degree] + (accidental === 'b' ? -1 : 1);
-    if (expected === pitchClass) return degree;
-  }
-  return null;
-}
-
 function inversionRank(interval: number, quality: string, model: ChordModel): number {
   const pitchClass = ((interval % 12) + 12) % 12;
   if (model.triadIntervals.includes(interval)) {
@@ -146,10 +139,7 @@ function inversionRank(interval: number, quality: string, model: ChordModel): nu
     if ([2, 3, 4, 5].includes(pitchClass)) return 1;
     return 2;
   }
-  // Stack extensions in chord-construction order rather than keyboard pitch order:
-  // seventh, ninth, eleventh, then thirteenth after the triad.
-  const alteredDegree = explicitAlteredExtensionDegree(interval, quality);
-  if (alteredDegree !== null) return extensionRank(alteredDegree);
+  // Stack supported extensions in chord-construction order rather than keyboard pitch order.
   const degree = degreeOffset(interval, quality) % 7;
   if (degree === 5) return quality.includes('13') ? 6 : 3;
   switch (degree) {
