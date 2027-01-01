@@ -2097,7 +2097,7 @@ export default function ConcertModeView({
     if (user?.preferences?.concertTapToNavigate === false) return;
     // Pages turn sideways, so the left half goes back and the right half forward. Scrolling
     // runs up and down, so there it's the upper and lower half.
-    const rect = (chartLaneRef.current ?? e.currentTarget).getBoundingClientRect();
+    const rect = (viewportRef.current ?? chartLaneRef.current ?? e.currentTarget).getBoundingClientRect();
     const back = continuous
       ? e.clientY < rect.top + rect.height / 2
       : e.clientX < rect.left + rect.width / 2;
