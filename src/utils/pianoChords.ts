@@ -122,12 +122,24 @@ export function isSupportedPianoChord(chord: string): boolean {
 }
 
 /**
- * Root-position pitch classes shown in the right hand. Extensions are kept in the first
- * octave when possible: beginners can play Cadd9 as C D E G rather than reaching C E G + D.
+ * Root-position pitch classes in chord-construction order. The keys themselves stay compact
+ * (Cadd9 is played C D E G), while the order preserves inversion semantics (C E G D).
  */
 export function pianoRightHandIntervals(model: ChordModel): number[] {
-  return Array.from(new Set(model.fullIntervals.map((n) => ((n % 12) + 12) % 12)))
-    .sort((a, b) => a - b);
+  const triad = new Set(model.triadIntervals);
+  const seen = new Set<number>();
+  return model.fullIntervals
+    .map((interval) => ({
+      pitchClass: ((interval % 12) + 12) % 12,
+      order: !triad.has(interval) && interval < 7 ? interval + 12 : interval,
+    }))
+    .sort((a, b) => a.order - b.order)
+    .filter(({ pitchClass }) => {
+      if (seen.has(pitchClass)) return false;
+      seen.add(pitchClass);
+      return true;
+    })
+    .map(({ pitchClass }) => pitchClass);
 }
 
 const MAX_RIGHT_HAND_NOTES = 4;
@@ -143,7 +155,8 @@ function playableRightHandIntervals(intervals: number[]): number[] | null {
     : intervals;
   if (simplified.length > MAX_RIGHT_HAND_NOTES) return null;
   // Chromatic crunches such as C–Db–E are not practical one-hand beginner shapes.
-  if (simplified.some((interval, index) => index > 0 && interval - simplified[index - 1] === 1)) return null;
+  const pitchOrder = [...simplified].sort((a, b) => a - b);
+  if (pitchOrder.some((interval, index) => index > 0 && interval - pitchOrder[index - 1] === 1)) return null;
   return simplified;
 }
 
@@ -219,9 +232,13 @@ export function parsePianoChord(chord: string): PianoChord | null {
   const intervals = playableRightHandIntervals(pianoRightHandIntervals(model));
   if (!intervals) return null;
 
+  // Display the compact voicing low-to-high even though rightHandIntervals keeps chord
+  // construction order for correct inversion rotations.
+  const pitchIntervals = [...intervals].sort((a, b) => a - b);
+
   // Keep root positions clustered around middle C instead of letting F#–B drift high.
   const rightBase = 60 + model.rootPc - (model.rootPc >= 6 ? 12 : 0);
-  let rightMidi = intervals.map((interval) => rightBase + interval);
+  let rightMidi = pitchIntervals.map((interval) => rightBase + interval);
   while (Math.max(...rightMidi) > 83 && Math.min(...rightMidi) - 12 >= 48) {
     rightMidi = rightMidi.map((midi) => midi - 12);
   }
@@ -232,9 +249,9 @@ export function parsePianoChord(chord: string): PianoChord | null {
   while (bassMidi >= lowestRight - 5) bassMidi -= 12;
   while (bassMidi < 36) bassMidi += 12;
 
-  const fingers = fingeringFor(intervals);
+  const fingers = fingeringFor(pitchIntervals);
   const rightHandNotes = rightMidi.map((midi, index) => {
-    const interval = intervals[index];
+    const interval = pitchIntervals[index];
     const pc = (model.rootPc + interval) % 12;
     return {
       midi,

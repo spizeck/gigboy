@@ -44,6 +44,19 @@ describe('ChordDiagram piano keyboard', () => {
     expect(activeKeys('.piano-key--active.piano-key--left')).toHaveLength(0);
   });
 
+  it('uses the chord third as the first-inversion bass for compact added-ninth chords', () => {
+    renderPiano('Cadd9');
+    fireEvent.click(screen.getByLabelText('Inverted chords'));
+    fireEvent.click(screen.getByRole('button', { name: '1st inv' }));
+
+    const positions = activeKeys().map((key) => ({
+      x: Number(key.getAttribute('x') ?? 0),
+      name: key.closest('g')?.querySelector('.piano-key-label')?.textContent,
+    }));
+    const lowest = positions.reduce((best, key) => (key.x < best.x ? key : best));
+    expect(lowest.name).toBe('E');
+  });
+
   it('fails closed for parenthesized alterations instead of drawing guessed notes', () => {
     renderPiano('C7(b9)');
     expect(screen.getByText('C7(b9) is an advanced chord, so no simple beginner diagram is shown.')).toBeTruthy();

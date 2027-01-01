@@ -112,12 +112,12 @@ function buildPianoIntervalNotes(rootPc: number, intervals: number[], inversion:
   const MIDI_START = 48; // C3
   const MIDI_END = 83;   // B5
   const base = MIDI_START + rootPc;
-  const sorted = [...intervals].sort((a, b) => a - b);
-  const bass = sorted[((inversion % sorted.length) + sorted.length) % sorted.length];
+  const ordered = [...intervals];
+  const bass = ordered[((inversion % ordered.length) + ordered.length) % ordered.length];
 
-  // Raise the notes below the inversion bass above it. A ninth sits more than an octave over
-  // the root, so one octave up isn't always enough.
-  let notes = sorted.map((interval) => ({
+  // Raise the notes below the inversion bass above it. A ninth can sit more than an octave
+  // over the root in inverted shapes, so one octave up isn't always enough.
+  let notes = ordered.map((interval) => ({
     interval,
     midi: base + (interval < bass ? interval + 12 * Math.ceil((bass - interval) / 12) : interval),
   }));
