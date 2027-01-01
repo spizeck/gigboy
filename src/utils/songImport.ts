@@ -273,7 +273,9 @@ async function scanZipEntries(reader: ZipReader<Blob>): Promise<ZipScanResult> {
     if (songEntryCount > MAX_SONG_IMPORT_ARCHIVE_ENTRIES) {
       throw new ArchiveRejectionError(i18n.t('importErrors.archiveHasTooManyFiles', { count: MAX_SONG_IMPORT_ARCHIVE_ENTRIES }));
     }
-    declaredSize += entry.uncompressedSize;
+    // Entries over the per-file cap are reported and skipped without decompression, so
+    // their declared bytes must not consume the budget for songs that will actually extract.
+    if (entry.uncompressedSize <= MAX_SONG_IMPORT_FILE_BYTES) declaredSize += entry.uncompressedSize;
     if (declaredSize > MAX_SONG_IMPORT_ARCHIVE_TEXT_BYTES) {
       throw new ArchiveRejectionError(i18n.t('importErrors.archiveContentsTooLarge', { limit: formatMebibytes(MAX_SONG_IMPORT_ARCHIVE_TEXT_BYTES) }));
     }

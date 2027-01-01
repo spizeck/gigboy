@@ -217,6 +217,22 @@ describe('expandSongImportSelection', () => {
     expect(result.errors[0].message).toMatch(/larger than 1 MB/i);
   }, 10_000);
 
+  it('does not charge undecompressed oversized entries against the archive extraction cap', async () => {
+    const zip = new JSZip();
+    const oversizedText = 'x'.repeat(MAX_SONG_IMPORT_FILE_BYTES + 1);
+    for (let index = 0; index < 33; index += 1) {
+      zip.file(`oversized-${index}.cho`, oversizedText);
+    }
+    zip.file('valid.cho', '{title: Valid}\n[C]good');
+    const buffer = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+
+    const result = await expandSongImportSelection([zipFile('oversized-entries.zip', buffer)]);
+
+    expect(result.items.map((item) => item.draft.title)).toEqual(['Valid']);
+    expect(result.errors).toHaveLength(33);
+    expect(result.errors.every((error) => error.message.match(/larger than 1 MB/i))).toBe(true);
+  }, 20_000);
+
   it('rejects archives whose expanded song text exceeds the extraction cap', async () => {
     const zip = new JSZip();
     const compressedBombText = 'x'.repeat(MAX_SONG_IMPORT_FILE_BYTES);
