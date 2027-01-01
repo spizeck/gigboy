@@ -15,6 +15,7 @@ import TrashView, { type TrashListItem } from '../components/TrashView';
 import { isSameSong } from '../lib/sameSong';
 import PressKitView from '../components/PressKitView';
 import { dataClient } from '../lib/dataClient';
+import { attachmentHasFileContents } from '../lib/songAttachments';
 import type { Song } from '../types';
 import { showConfirmToast } from '../utils/toastDialogs';
 import { expandSongImportSelection, SONG_IMPORT_ACCEPT } from '../utils/songImport';
@@ -376,13 +377,18 @@ export default function BandDetailPage() {
       }
       for (const attachment of importedAttachments) {
         // Filename alone cannot prove that an existing PDF came from this backup rather than
-        // a manual upload, so replacement never removes attachments. Skipping an unchanged
-        // same-name/same-size copy still prevents the common reimport duplicate.
-        if (replacing && existingAttachments.some((candidate) => (
-          candidate.name === attachment.name && candidate.sizeBytes === attachment.size
-        ))) {
-          continue;
+        // a manual upload, so replacement never removes attachments. Compare bytes before
+        // skipping a reimport copy: same-size revisions must still upload.
+        let unchangedCopyExists = false;
+        if (replacing) {
+          for (const candidate of existingAttachments.filter((entry) => entry.name === attachment.name)) {
+            if (await attachmentHasFileContents(candidate, attachment)) {
+              unchangedCopyExists = true;
+              break;
+            }
+          }
         }
+        if (unchangedCopyExists) continue;
         try {
           await dataClient.bandAttachments.upload(band.id, song.id, attachment);
         } catch {

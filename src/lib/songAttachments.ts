@@ -21,3 +21,25 @@ export interface SongAttachment {
   createdAt: string;
   uploader?: UploaderIdentity;
 }
+
+export function sameArrayBufferBytes(left: ArrayBuffer, right: ArrayBuffer): boolean {
+  if (left.byteLength !== right.byteLength) return false;
+  const leftBytes = new Uint8Array(left);
+  const rightBytes = new Uint8Array(right);
+  for (let index = 0; index < leftBytes.length; index += 1) {
+    if (leftBytes[index] !== rightBytes[index]) return false;
+  }
+  return true;
+}
+
+/** Best-effort content comparison used to avoid duplicate reimport uploads without deleting user files. */
+export async function attachmentHasFileContents(attachment: SongAttachment, file: File): Promise<boolean> {
+  if (attachment.sizeBytes !== file.size) return false;
+  try {
+    const response = await fetch(attachment.downloadUrl);
+    if (!response.ok) return false;
+    return sameArrayBufferBytes(await response.arrayBuffer(), await file.arrayBuffer());
+  } catch {
+    return false;
+  }
+}
