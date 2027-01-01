@@ -87,6 +87,8 @@ describe('parsePianoChord', () => {
   it('keeps extensions in construction order for inversions', () => {
     expect(parsePianoChord('Cadd9')?.rightHandIntervals).toEqual([0, 4, 7, 2]);
     expect(parsePianoChord('Cadd#11add13')?.rightHandIntervals).toEqual([0, 4, 6, 9]);
+    expect(parsePianoChord('C7no3addb11')?.rightHandIntervals).toEqual([0, 7, 10, 4]);
+    expect(parsePianoChord('Cm7no3#9')?.rightHandIntervals).toEqual([0, 7, 10, 3]);
   });
 
   it.each([

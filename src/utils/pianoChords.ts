@@ -122,6 +122,23 @@ export function isSupportedPianoChord(chord: string): boolean {
   return Boolean(model && playableRightHandIntervals(pianoRightHandIntervals(model, quality)));
 }
 
+function extensionRank(degree: number): number {
+  if (degree === 9) return 4;
+  if (degree === 11) return 5;
+  return 6;
+}
+
+function explicitAlteredExtensionDegree(interval: number, quality: string): number | null {
+  const pitchClass = ((interval % 12) + 12) % 12;
+  const natural: Record<number, number> = { 9: 2, 11: 5, 13: 9 };
+  for (const [, accidental, degreeText] of quality.matchAll(/([b#])(9|11|13)/g)) {
+    const degree = Number(degreeText);
+    const expected = natural[degree] + (accidental === 'b' ? -1 : 1);
+    if (expected === pitchClass) return degree;
+  }
+  return null;
+}
+
 function inversionRank(interval: number, quality: string, model: ChordModel): number {
   const pitchClass = ((interval % 12) + 12) % 12;
   if (model.triadIntervals.includes(interval)) {
@@ -131,6 +148,8 @@ function inversionRank(interval: number, quality: string, model: ChordModel): nu
   }
   // Stack extensions in chord-construction order rather than keyboard pitch order:
   // seventh, ninth, eleventh, then thirteenth after the triad.
+  const alteredDegree = explicitAlteredExtensionDegree(interval, quality);
+  if (alteredDegree !== null) return extensionRank(alteredDegree);
   const degree = degreeOffset(interval, quality) % 7;
   if (degree === 5) return quality.includes('13') ? 6 : 3;
   switch (degree) {
