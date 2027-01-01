@@ -951,6 +951,7 @@ export default function ConcertModeView({
   // Follow mode: the leader's position — and transpose — drive this screen. Run when they move
   // or count in, not on every update of the band's scroll: that would take back a page turned here.
   const lastCountInRef = useRef<number | null>(null);
+  const lastLeaderPositionRef = useRef<{ songIndex: number; lineId: number | null; transpose: number; countIn: number | null } | null>(null);
   if (sessionState?.playback?.downbeatAt) lastCountInRef.current = sessionState.playback.downbeatAt;
   const leaderPositionKey = sessionState && [
     sessionState.songIndex, sessionState.pageIndex, sessionState.lineId, sessionState.lastLineId, sessionState.transpose,
@@ -959,6 +960,43 @@ export default function ConcertModeView({
   useEffect(() => {
     if (sessionMode !== 'follow' || !sessionState) return;
     const songIndex = Math.min(Math.max(sessionState.songIndex, 0), Math.max(0, songs.length - 1));
+    const position = {
+      songIndex,
+      lineId: sessionState.lineId,
+      transpose: sessionState.transpose,
+      countIn: lastCountInRef.current,
+    };
+    const previousPosition = lastLeaderPositionRef.current;
+    lastLeaderPositionRef.current = position;
+    const anchor = followAnchorRef.current;
+    const cueOnlyUpdate = sessionState.lineId !== null && previousPosition
+      && previousPosition.songIndex === position.songIndex
+      && previousPosition.lineId === position.lineId
+      && previousPosition.transpose === position.transpose
+      && previousPosition.countIn === position.countIn
+      && anchor?.songIndex === songIndex
+      && anchor.lineId === sessionState.lineId
+      && anchor.page !== null;
+    if (cueOnlyUpdate) {
+      // A leader-side layout change can alter pageIndex/lastLineId without changing the
+      // musical position. Update the continuation cue without treating it as a page turn.
+      const leaderLineId = sessionState.lineId;
+      if (leaderLineId === null) return;
+      anchor.lastLineId = sessionState.lastLineId ?? null;
+      const content = contentRef.current;
+      if (content) {
+        const leaderPage = pageOfLineId(content, pageOffsetsRef.current, leaderLineId);
+        const endPage = sessionState.lastLineId == null
+          ? null
+          : pageOfLineId(content, pageOffsetsRef.current, sessionState.lastLineId);
+        setLeaderPageEnd(
+          leaderPage !== null && endPage !== null && endPage > leaderPage
+            ? { songIndex, page: endPage }
+            : null,
+        );
+      }
+      return;
+    }
     // The leader's page number is only a fallback: this screen may break the song elsewhere.
     targetPageRef.current = sessionState.pageIndex;
     followAnchorRef.current = sessionState.lineId == null
@@ -978,6 +1016,7 @@ export default function ConcertModeView({
   useEffect(() => {
     if (sessionMode !== 'follow') {
       followAnchorRef.current = null;
+      lastLeaderPositionRef.current = null;
       setLeaderPageEnd(null);
     }
   }, [sessionMode]);
@@ -995,14 +1034,11 @@ export default function ConcertModeView({
     let lines = !continuous && content && pageTop !== undefined
       ? pageLineRange(content, pageTop, pageOffsets[currentPageInSong + 1])
       : null;
-    let usedPanelPositionAnchor = false;
     const panelAnchor = panelPositionAnchorRef.current;
     if (!continuous && content && lines && panelAnchor?.songIndex === currentIndex) {
       const anchorPage = pageOfLineId(content, pageOffsets, panelAnchor.lineId);
-      if (anchorPage === currentPageInSong) {
-        lines = { ...lines, first: panelAnchor.lineId };
-        usedPanelPositionAnchor = true;
-      } else panelPositionAnchorRef.current = null;
+      if (anchorPage === currentPageInSong) lines = { ...lines, first: panelAnchor.lineId };
+      else panelPositionAnchorRef.current = null;
     }
     const patch = {
       songIndex: currentIndex,
@@ -1012,16 +1048,11 @@ export default function ConcertModeView({
       transpose,
     };
     // Re-measuring (which this also follows, as it can move the page's top line) mostly
-    // changes nothing worth sending. A local layout change can alter the page number or
-    // last visible line while the musical position line is unchanged; that is not a turn.
+    // changes nothing worth sending. When the stable musical line is unchanged but the
+    // leader's visible page end changes, followers still need that metadata; their receiver
+    // treats it as a cue update rather than a page turn.
     const key = JSON.stringify(patch);
     if (key === lastPushRef.current) return;
-    const previous = lastPushRef.current ? JSON.parse(lastPushRef.current) as typeof patch : null;
-    const sameMusicalPosition = usedPanelPositionAnchor && patch.lineId !== null && previous
-      && previous.songIndex === patch.songIndex
-      && previous.lineId === patch.lineId
-      && previous.transpose === patch.transpose;
-    if (sameMusicalPosition) return;
     lastPushRef.current = key;
     sessionPush(patch);
   }, [sessionMode, sessionPush, currentIndex, currentPageInSong, transpose, pageOffsets, continuous]);
