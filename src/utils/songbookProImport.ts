@@ -166,15 +166,17 @@ export async function readSongbookProBackup(zip: JSZip, archiveName: string): Pr
   const rawData = await dataEntry.async('string');
   if (rawData.length > MAX_SONGBOOK_PRO_DATA_BYTES) throw archiveTooLargeError('10 MB');
   const data = parseSongbookProDataFile(rawData);
-  if (data.songs.length > MAX_SONGBOOK_PRO_SONGS) {
+  const liveSongs = data.songs.filter((song): song is SongbookProSong & { Id: number } => (
+    typeof song === 'object' && song !== null && !isDeleted(song.Deleted) && typeof song.Id === 'number'
+  ));
+  if (liveSongs.length > MAX_SONGBOOK_PRO_SONGS) {
     throw new Error(i18n.t('importErrors.archiveHasTooManyFiles', { count: MAX_SONGBOOK_PRO_SONGS }));
   }
 
   const result: SongbookProBackup = { songs: [], setlists: [], errors: [] };
   let extractedSize = rawData.length;
 
-  for (const song of data.songs) {
-    if (typeof song !== 'object' || song === null || isDeleted(song.Deleted) || typeof song.Id !== 'number') continue;
+  for (const song of liveSongs) {
     const title = song.name?.trim() || 'Imported song';
     const label = `${archiveName} › ${title}`;
 

@@ -30,6 +30,15 @@ describe('readSongbookProBackup extraction safeguards', () => {
     await expect(readSongbookProBackup(zip, 'many.sbpbackup')).rejects.toThrow(/more than 500/i);
   });
 
+
+  it('does not count deleted songs toward the backup song limit', async () => {
+    const data = JSON.parse(backupData(500).split('\n')[1]) as { songs: Array<Record<string, unknown>>; sets: unknown[] };
+    data.songs.push({ Id: 501, name: 'Deleted song', type: 1, content: '[D]x', Deleted: true });
+    const zip = zipObject({ 'dataFile.txt': { text: `1.0\n${JSON.stringify(data)}` } });
+    const backup = await readSongbookProBackup(zip, 'deleted.sbpbackup');
+    expect(backup.songs).toHaveLength(500);
+  });
+
   it('stops when extracted PDF output exceeds the backup cap', async () => {
     const data = `1.0\n${JSON.stringify({
       songs: [{ Id: 1, name: 'PDF song', type: 2, content: 'huge.pdf' }],
