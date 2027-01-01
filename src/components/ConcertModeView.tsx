@@ -624,6 +624,9 @@ export default function ConcertModeView({
     lastLineId: number | null;
     page: number | null;
   } | null>(null);
+  // A local layout change (notably opening the keyboard panel) should keep the same musical
+  // line at the top instead of turning that member's page — or a leader's band — to another line.
+  const layoutAnchorRef = useRef<{ songIndex: number; lineId: number } | null>(null);
   // Following a leader whose page holds more than this screen's: the last of this screen's
   // pages that the leader's page reaches, so a cue can say the next turn is this screen's own.
   const [leaderPageEnd, setLeaderPageEnd] = useState<{ songIndex: number; page: number } | null>(null);
@@ -642,6 +645,18 @@ export default function ConcertModeView({
   }, []);
   const currentPageRef = useRef(currentPageInSong);
   currentPageRef.current = currentPageInSong;
+
+  const captureCurrentPageLineAnchor = useCallback(() => {
+    const content = contentRef.current;
+    const offsets = pageOffsetsRef.current;
+    const pageTop = offsets[currentPageRef.current];
+    const lines = content && pageTop !== undefined
+      ? pageLineRange(content, pageTop, offsets[currentPageRef.current + 1])
+      : null;
+    layoutAnchorRef.current = lines
+      ? { songIndex: currentIndexRef.current, lineId: lines.first }
+      : null;
+  }, []);
 
   const isMultiSong = songs.length > 1;
   const activeSong = songs[currentIndex] ?? null;
@@ -1010,7 +1025,13 @@ export default function ConcertModeView({
       const resolved = anchor !== null && anchor.songIndex === currentIndexRef.current
         && (anchor.page === null || anchor.page === currentPageRef.current)
         && resolveFollowAnchor(content, offsets);
-      if (!resolved) setCurrentPageInSong((p) => Math.min(p, offsets.length - 1));
+      const layoutAnchor = layoutAnchorRef.current;
+      layoutAnchorRef.current = null;
+      const resolvedLayout = !resolved && layoutAnchor?.songIndex === currentIndexRef.current
+        ? pageOfLineId(content, offsets, layoutAnchor.lineId)
+        : null;
+      if (resolvedLayout !== null) setCurrentPageInSong(resolvedLayout);
+      else if (!resolved) setCurrentPageInSong((p) => Math.min(p, offsets.length - 1));
     };
 
     const observer = new ResizeObserver(measure);
@@ -1038,7 +1059,7 @@ export default function ConcertModeView({
     // same commit, rather than waiting for the ResizeObserver: the first render after such a
     // change clips against the old page breaks, which can hide the whole page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentIndex, transpose, myCapo, continuous, effectiveChartContent, fontScale, chordScale, columnsOn]);
+  }, [currentIndex, transpose, myCapo, continuous, effectiveChartContent, fontScale, chordScale, columnsOn, keyboardPanelOpen]);
 
   // Leaving continuous mode: the viewport goes back to overflow:hidden, but would keep
   // its old scrollTop and show the song offset by that amount underneath the page transform.
@@ -2416,6 +2437,7 @@ export default function ConcertModeView({
                   className={`concert-icon-btn${keyboardPanelOpen ? ' is-active' : ''}`}
                   onClick={() => {
                     const next = !keyboardPanelOpen;
+                    if (!continuous) captureCurrentPageLineAnchor();
                     setKeyboardPanelOpen(next);
                     storeValue(KEYBOARD_PANEL_KEY, next ? '1' : '0');
                   }}
@@ -2566,6 +2588,7 @@ export default function ConcertModeView({
                 notation={chordNotation}
                 onChordPress={(chord, rect) => setActiveChord({ chord, rect })}
                 onClose={() => {
+                  if (!continuous) captureCurrentPageLineAnchor();
                   setKeyboardPanelOpen(false);
                   storeValue(KEYBOARD_PANEL_KEY, '0');
                 }}
