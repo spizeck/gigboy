@@ -260,10 +260,12 @@ export function chordLearningIdentity(chord: string): string | null {
   const rootPc = NOTE_PITCH_CLASSES[parts.root];
   const bassPc = NOTE_PITCH_CLASSES[parts.bass ?? parts.root];
   if (rootPc === undefined || bassPc === undefined) return null;
-  const quality = qualityForParsing(parts.quality)
+  let quality = qualityForParsing(parts.quality)
     .replace(/^min/, 'm')
     .replace(/^-/, 'm')
     .replace(/^\+/, 'aug');
+  if (quality === 'maj') quality = '';
+  quality = quality.replace(/sus(?!\d)/g, 'sus4');
   return `${rootPc}:${quality}:${bassPc}`;
 }
 

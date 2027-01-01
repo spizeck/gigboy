@@ -91,6 +91,8 @@ describe('song chord extraction and learning identities', () => {
 
   it('compares enharmonic and synonym spellings as the same learned chord', () => {
     expect(chordLearningIdentity('C#m')).toBe(chordLearningIdentity('Dbmin'));
+    expect(chordLearningIdentity('Cmaj')).toBe(chordLearningIdentity('C'));
+    expect(chordLearningIdentity('Csus')).toBe(chordLearningIdentity('Csus4'));
     expect(chordLearningIdentity('C/G')).not.toBe(chordLearningIdentity('C'));
   });
 
