@@ -23,6 +23,12 @@ function containsStandaloneNumber(text: string, n: number): boolean {
   return re.test(text);
 }
 
+/** True only for a natural extension, not an alteration such as `#11` or `b13`. */
+function containsUnalteredNumber(text: string, n: number): boolean {
+  const re = new RegExp(`(^|[^0-9b#])${n}($|[^0-9])`);
+  return re.test(text);
+}
+
 /** `s` is the lowercase quality, with a capital "M" already spelled out as "maj". */
 function getTriadIntervals(s: string): number[] {
   const startsMinor = (s.startsWith('m') && !s.startsWith('maj')) || s.startsWith('-');
@@ -66,7 +72,7 @@ function getFullIntervals(s: string): number[] {
   if (isSixNine || containsStandaloneNumber(stacked, 6)) intervals.add(DEGREES[6]);
   // Extended dominant/major chords stack the lower extensions too: an 11th implies the
   // ninth, and a 13th implies the ninth (the eleventh is conventionally optional there).
-  if (containsStandaloneNumber(stacked, 11) || containsStandaloneNumber(stacked, 13)) intervals.add(DEGREES[9]);
+  if (containsUnalteredNumber(stacked, 11) || containsUnalteredNumber(stacked, 13)) intervals.add(DEGREES[9]);
   for (const degree of [9, 11, 13]) {
     if ((isSixNine && degree === 9) || containsStandaloneNumber(stacked, degree)) intervals.add(DEGREES[degree]);
   }
