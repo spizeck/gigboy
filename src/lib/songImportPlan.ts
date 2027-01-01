@@ -1,5 +1,5 @@
 import type { Song } from '../types';
-import { isSameSong } from './sameSong';
+import { sameSongKey } from './sameSong';
 import type { ExpandedSongImport } from '../utils/songImport';
 
 export type SongImportAction = 'add' | 'replace' | 'skip';
@@ -23,18 +23,27 @@ export interface PlannedSongImport extends ExpandedSongImport {
  */
 export function planSongImports(items: ExpandedSongImport[], existingSongs: Song[]): PlannedSongImport[] {
   const planned: PlannedSongImport[] = [];
+  const existingByKey = new Map<string, Song>();
+  for (const song of existingSongs) {
+    const key = sameSongKey(song);
+    if (!existingByKey.has(key)) existingByKey.set(key, song);
+  }
+  const plannedByKey = new Map<string, PlannedSongImport>();
 
   items.forEach((item, index) => {
-    const existing = existingSongs.find((song) => isSameSong(song, item.draft));
-    const duplicate = planned.find((prior) => isSameSong(prior.draft, item.draft));
-    planned.push({
+    const identityKey = sameSongKey(item.draft);
+    const existing = existingByKey.get(identityKey);
+    const duplicate = plannedByKey.get(identityKey);
+    const plannedItem: PlannedSongImport = {
       ...item,
       key: String(index),
       existing,
       duplicateOfImport: duplicate?.name,
       duplicateOfImportKey: duplicate?.key,
       action: existing || duplicate ? 'skip' : 'add',
-    });
+    };
+    planned.push(plannedItem);
+    if (!plannedByKey.has(identityKey)) plannedByKey.set(identityKey, plannedItem);
   });
 
   return planned;

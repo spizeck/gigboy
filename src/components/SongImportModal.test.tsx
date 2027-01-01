@@ -33,6 +33,7 @@ describe('SongImportModal', () => {
         review={null}
         summary={null}
         busy={false}
+        progress={null}
         onFilesSelected={vi.fn()}
         onImport={vi.fn()}
         onClose={vi.fn()}
@@ -52,6 +53,7 @@ describe('SongImportModal', () => {
         review={review()}
         summary={null}
         busy={false}
+        progress={null}
         onFilesSelected={vi.fn()}
         onImport={onImport}
         onClose={vi.fn()}
@@ -66,6 +68,58 @@ describe('SongImportModal', () => {
     fireEvent.change(action, { target: { value: 'replace' } });
     fireEvent.click(screen.getByRole('button', { name: 'Import 1 song' }));
     expect(onImport).toHaveBeenCalledWith({ 0: 'replace' });
+  });
+
+  it('shows archive reading progress while busy', () => {
+    render(
+      <SongImportModal
+        stage="start"
+        accept=".cho"
+        review={null}
+        summary={null}
+        busy
+        progress={{ stage: 'reading', done: 25, total: 2500 }}
+        onFilesSelected={vi.fn()}
+        onImport={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('status').textContent).toBe('Reading files 25 of 2500…');
+  });
+
+  it('pages large review lists instead of rendering every row at once', () => {
+    const largeReview: SongImportReview = {
+      bandId: 'band-1',
+      items: Array.from({ length: 101 }, (_, index) => ({
+        key: String(index),
+        name: `song-${index}.cho`,
+        draft: { title: `Song ${index}`, chordpro: '[C]x', warnings: [] },
+        action: 'add' as const,
+      })),
+      setlistCount: 0,
+      setlists: [],
+      errors: [],
+    };
+    render(
+      <SongImportModal
+        stage="review"
+        accept=".cho"
+        review={largeReview}
+        summary={null}
+        busy={false}
+        progress={null}
+        onFilesSelected={vi.fn()}
+        onImport={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByLabelText(/Import action for/)).toHaveLength(100);
+    expect(screen.getByText('Page 1 of 2')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Page 2 of 2')).toBeTruthy();
+    expect(screen.getByLabelText('Import action for Song 100')).toBeTruthy();
   });
 
   it('shows a structured summary with failures', () => {
@@ -83,6 +137,7 @@ describe('SongImportModal', () => {
           failures: [{ name: 'broken.cho', message: 'No song' }],
         }}
         busy={false}
+        progress={null}
         onFilesSelected={vi.fn()}
         onImport={vi.fn()}
         onClose={vi.fn()}

@@ -1704,7 +1704,9 @@
     "fileTooLarge": "Questo file supera {{limit}}.",
     "archiveTooLarge": "Questo archivio supera {{limit}}.",
     "archiveHasTooManyFiles": "Questo archivio contiene più di {{count}} file di brani.",
+    "archiveHasTooManyEntries": "Questo archivio contiene più di {{count}} file.",
     "archiveContentsTooLarge": "I file dei brani in questo archivio superano {{limit}}.",
+    "unsafeArchivePath": "Questo archivio contiene un percorso file non sicuro.",
     "anotherReplacementTargetsSong": "Un altro file selezionato sta già sostituendo questo brano."
   },
   "bandErrors": {
@@ -2014,7 +2016,15 @@
     "keyValue": "Tonalità {{key}}",
     "actionFor": "Azione di importazione per {{title}}",
     "noSongsFound": "Nessun brano leggibile trovato nei file selezionati.",
+    "reviewPages": "Pagine di revisione",
+    "previousPage": "Precedente",
+    "nextPage": "Successiva",
+    "reviewPage": "Pagina {{page}} di {{pages}}",
     "importing": "Importazione…",
+    "readingProgress": "Lettura file {{done}} di {{total}}…",
+    "importingProgress": "Importazione brani {{done}} di {{total}}…",
+    "libraryRefresh": "Aggiornamento della libreria",
+    "libraryRefreshFailed": "I brani sono stati salvati, ma non è stato possibile aggiornare la libreria. Ricarica prima di importare di nuovo.",
     "importSelected_one": "Importa {{count}} brano",
     "importSelected_other": "Importa {{count}} brani",
     "importSelected_many": "Importa {{count}} brani",
@@ -2060,7 +2070,7 @@
       },
       "songbook19": {
         "name": "Songbook19",
-        "description": "File ChordPro individuali gratuiti oltre a grandi libri Word/PDF. Nessun archivio ChordPro collettivo verificato."
+        "description": "File ChordPro individuali gratuiti oltre a grandi libri Word/PDF. Usa Download Individual Files → SONGBOOK LITE → CHORDPRO FILES per lo ZIP completo."
       },
       "chordie": {
         "name": "Chordie",

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileUp, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { SongImportAction, PlannedSongImport } from '../lib/songImportPlan';
-import type { ExpandedSetlistImport } from '../utils/songImport';
+import type { ExpandedSetlistImport, SongImportProgress } from '../utils/songImport';
 
 export interface SongImportReview {
   bandId: string;
@@ -28,11 +28,13 @@ interface Props {
   review: SongImportReview | null;
   summary: SongImportSummary | null;
   busy: boolean;
+  progress: SongImportProgress | null;
   onFilesSelected: (files: File[] | FileList | null) => void;
   onImport: (actions: Record<string, SongImportAction>) => void;
   onClose: () => void;
 }
 
+const REVIEW_PAGE_SIZE = 100;
 const RESOURCE_IDS = ['ozbcoz', 'songbook19', 'chordie', 'dansAwesome', 'ukes4fun', 'zachAttack'] as const;
 
 const RESOURCE_URLS: Record<(typeof RESOURCE_IDS)[number], string> = {
@@ -85,6 +87,7 @@ export default function SongImportModal({
   review,
   summary,
   busy,
+  progress,
   onFilesSelected,
   onImport,
   onClose,
@@ -93,13 +96,16 @@ export default function SongImportModal({
   const inputRef = useRef<HTMLInputElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const [actions, setActions] = useState<Record<string, SongImportAction>>({});
+  const [reviewPage, setReviewPage] = useState(0);
 
   useEffect(() => {
     if (!review) {
       setActions({});
+      setReviewPage(0);
       return;
     }
     setActions(Object.fromEntries(review.items.map((item) => [item.key, item.action])));
+    setReviewPage(0);
   }, [review]);
 
   useEffect(() => {
@@ -122,6 +128,18 @@ export default function SongImportModal({
   })), [actions, review]);
   const selectedCount = reviewItems.filter((item) => item.action !== 'skip').length;
   const duplicateCount = reviewItems.filter((item) => item.existing || item.duplicateOfImport).length;
+  const reviewPageCount = Math.max(1, Math.ceil(reviewItems.length / REVIEW_PAGE_SIZE));
+  const currentReviewPage = Math.min(reviewPage, reviewPageCount - 1);
+  const visibleReviewItems = reviewItems.slice(
+    currentReviewPage * REVIEW_PAGE_SIZE,
+    (currentReviewPage + 1) * REVIEW_PAGE_SIZE,
+  );
+  const busyText = progress && progress.total > 0
+    ? t(progress.stage === 'reading' ? 'songImport.readingProgress' : 'songImport.importingProgress', {
+      done: progress.done,
+      total: progress.total,
+    })
+    : t('songImport.importing');
 
   const setItemAction = (item: PlannedSongImport, action: SongImportAction) => {
     setActions((current) => {
@@ -171,7 +189,7 @@ export default function SongImportModal({
               <p>{t('songImport.startIntro')}</p>
               <p className="profile-settings-muted">{t('songImport.supportedFiles')}</p>
               <div className="data-import-actions">
-                {busy && <span className="profile-settings-muted" role="status">{t('songImport.importing')}</span>}
+                {busy && <span className="profile-settings-muted" role="status">{busyText}</span>}
                 <button type="button" className="btn btn--secondary" onClick={onClose} disabled={busy}>{t('common.cancel')}</button>
                 <button type="button" className="btn btn--primary" onClick={chooseFiles} disabled={busy} data-autofocus>
                   <FileUp size={15} aria-hidden="true" />
@@ -204,9 +222,31 @@ export default function SongImportModal({
                 })}
               </p>
 
+              {reviewPageCount > 1 && (
+                <div className="song-import-pagination" role="navigation" aria-label={t('songImport.reviewPages')}>
+                  <button
+                    type="button"
+                    className="btn btn--secondary"
+                    disabled={busy || currentReviewPage === 0}
+                    onClick={() => setReviewPage((page) => Math.max(0, page - 1))}
+                  >
+                    {t('songImport.previousPage')}
+                  </button>
+                  <span>{t('songImport.reviewPage', { page: currentReviewPage + 1, pages: reviewPageCount })}</span>
+                  <button
+                    type="button"
+                    className="btn btn--secondary"
+                    disabled={busy || currentReviewPage >= reviewPageCount - 1}
+                    onClick={() => setReviewPage((page) => Math.min(reviewPageCount - 1, page + 1))}
+                  >
+                    {t('songImport.nextPage')}
+                  </button>
+                </div>
+              )}
+
               {review.items.length > 0 ? (
                 <ul className="song-import-items">
-                  {reviewItems.map((item) => (
+                  {visibleReviewItems.map((item) => (
                     <li key={item.key} className="song-import-item">
                       <div className="song-import-item-main">
                         <strong>{item.draft.title}</strong>
@@ -235,7 +275,7 @@ export default function SongImportModal({
               )}
 
               <div className="data-import-actions">
-                {busy && <span className="profile-settings-muted" role="status">{t('songImport.importing')}</span>}
+                {busy && <span className="profile-settings-muted" role="status">{busyText}</span>}
                 <button type="button" className="btn btn--secondary" onClick={onClose} disabled={busy}>{t('common.cancel')}</button>
                 <button type="button" className="btn btn--secondary" onClick={chooseFiles} disabled={busy}>
                   {t('songImport.chooseDifferentFiles')}

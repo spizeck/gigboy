@@ -31,7 +31,7 @@ const VENDOR_CHUNK_RULES: Array<{ chunk: string; packages: string[] }> = [
   },
   {
     chunk: 'vendor-utils',
-    packages: ['jszip', 'pdf-lib'],
+    packages: ['jszip', '@zip.js/zip.js', 'pdf-lib'],
   },
 ]
 

@@ -1661,7 +1661,9 @@
     "fileTooLarge": "Denne fil er større end {{limit}}.",
     "archiveTooLarge": "Dette arkiv er større end {{limit}}.",
     "archiveHasTooManyFiles": "Dette arkiv har mere end {{count}} sangfiler.",
+    "archiveHasTooManyEntries": "Dette arkiv har mere end {{count}} filer.",
     "archiveContentsTooLarge": "Sangfilerne i dette arkiv er større end {{limit}}.",
+    "unsafeArchivePath": "Dette arkiv indeholder en usikker filsti.",
     "anotherReplacementTargetsSong": "En anden valgt fil erstatter allerede denne sang."
   },
   "bandErrors": {
@@ -1957,7 +1959,15 @@
     "keyValue": "Toneart {{key}}",
     "actionFor": "Import handling for {{title}}",
     "noSongsFound": "Ingen læsbare sange blev fundet i de valgte filer.",
+    "reviewPages": "Gennemgangssider",
+    "previousPage": "Forrige",
+    "nextPage": "Næste",
+    "reviewPage": "Side {{page}} af {{pages}}",
     "importing": "Importerer…",
+    "readingProgress": "Læser filer {{done}} af {{total}}…",
+    "importingProgress": "Importerer sange {{done}} af {{total}}…",
+    "libraryRefresh": "Biblioteksopdatering",
+    "libraryRefreshFailed": "Sangene blev gemt, men biblioteket kunne ikke opdateres. Genindlæs, før du importerer igen.",
     "importSelected_one": "Importér {{count}} sang",
     "importSelected_other": "Importér {{count}} sange",
     "actions": {
@@ -1996,7 +2006,7 @@
       },
       "songbook19": {
         "name": "Songbook19",
-        "description": "Gratis enkelte ChordPro-filer samt store Word/PDF-bøger. Ikke noget verificeret ChordPro-samlingsarkiv."
+        "description": "Gratis enkelte ChordPro-filer samt store Word/PDF-bøger. Brug Download Individual Files → SONGBOOK LITE → CHORDPRO FILES for samle-ZIP-filen."
       },
       "chordie": {
         "name": "Chordie",

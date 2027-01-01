@@ -1,6 +1,6 @@
 import i18n from '../i18n';
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { generateId } from '../lib/uuid';
 import type {
@@ -128,8 +128,9 @@ interface BandsContextValue {
   /** Applies a local change to a band's cached gigs (after the gigs page saves or deletes one). */
   updateBandGigsCache: (bandId: string, update: (gigs: Gig[]) => Gig[]) => void;
   refreshBandTrash: (bandId: string) => Promise<void>;
-  /** Appends a song unless a batched caller preassigned unique positions with preserveSortOrder. */
-  addSongToBandLibrary: (bandId: string, song: Song, options?: { preserveSortOrder?: boolean }) => Promise<string | null>;
+  /** Appends a song unless a batched caller preassigned unique positions with preserveSortOrder.
+   * Bulk callers may defer cache updates and refresh once at the end. */
+  addSongToBandLibrary: (bandId: string, song: Song, options?: { preserveSortOrder?: boolean; deferCache?: boolean }) => Promise<string | null>;
   /** Copies a song from another band. The copy is a song of its own, with a new id. */
   copySongToBandLibrary: (bandId: string, song: Song) => Promise<{ songId: string | null; error: string | null }>;
   /**
@@ -225,6 +226,7 @@ export function BandsProvider({ children }: { children: ReactNode }) {
   const { byBandId: bandToursByBandId, set: setBandToursByBandId, load: loadTours, get: getTours, edit: editTour } = useBandItems(dataClient.bandTours);
   const [bandGigsByBandId, setBandGigsByBandId] = useState<Record<string, Gig[]>>({});
   const [bandTrashByBandId, setBandTrashByBandId] = useState<Record<string, TrashListItem[]>>({});
+  const bandSongRefreshTails = useRef(new Map<string, Promise<void>>());
   const [fetching, setFetching] = useState(false);
   // The first fetch for a user only starts in an effect, so `fetching` alone is
   // false on the first render after sign-in; treat that gap as loading too, or
@@ -287,9 +289,19 @@ export function BandsProvider({ children }: { children: ReactNode }) {
   const refreshBandSongs = useCallback(async (bandId: string) => {
     if (!userId) return;
 
-    const songs = sortBandSongs(await dataClient.bandSongs.list(bandId));
-
-    loadSongs(bandId, songs);
+    // Serialize overlapping reads so an older response cannot finish after the newest
+    // refresh and put its stale library back on screen.
+    const previous = bandSongRefreshTails.current.get(bandId) ?? Promise.resolve();
+    const refresh = previous.catch(() => {}).then(async () => {
+      const songs = sortBandSongs(await dataClient.bandSongs.list(bandId));
+      loadSongs(bandId, songs);
+    });
+    bandSongRefreshTails.current.set(bandId, refresh);
+    try {
+      await refresh;
+    } finally {
+      if (bandSongRefreshTails.current.get(bandId) === refresh) bandSongRefreshTails.current.delete(bandId);
+    }
   }, [loadSongs, userId]);
 
   const refreshBandSongLists = useCallback(async (bandId: string) => {
@@ -797,7 +809,7 @@ export function BandsProvider({ children }: { children: ReactNode }) {
     return removeMember(bandId, userId);
   }, [removeMember, userId]);
 
-  const addSongToBandLibrary = useCallback(async (bandId: string, song: Song, options?: { preserveSortOrder?: boolean }) => {
+  const addSongToBandLibrary = useCallback(async (bandId: string, song: Song, options?: { preserveSortOrder?: boolean; deferCache?: boolean }) => {
     if (!userId) {
       return i18n.t('bandErrors.bandLibrariesRequireASignedIn');
     }
@@ -828,7 +840,7 @@ export function BandsProvider({ children }: { children: ReactNode }) {
 
     try {
       const created = await dataClient.bandSongs.create(bandId, nextSong);
-      if (!addSong(bandId, created)) await refreshBandSongs(bandId);
+      if (!options?.deferCache && !addSong(bandId, created)) await refreshBandSongs(bandId);
       return null;
     } catch (error) {
       return error instanceof Error ? error.message : i18n.t('bandErrors.failedToAddSongToBand');

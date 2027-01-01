@@ -19,6 +19,7 @@ import { attachmentHasFileContents } from '../lib/songAttachments';
 import type { Setlist, Song } from '../types';
 import { showConfirmToast } from '../utils/toastDialogs';
 import { expandSongImportSelection, SONG_IMPORT_ACCEPT } from '../utils/songImport';
+import type { SongImportProgress } from '../utils/songImport';
 import SongImportModal, { type SongImportReview, type SongImportSummary } from '../components/SongImportModal';
 import { planSongImports, type SongImportAction } from '../lib/songImportPlan';
 import { parseImportedSongListFile, SONGLIST_JSON_IMPORT_ACCEPT } from '../utils/songListImport';
@@ -27,6 +28,36 @@ import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useTranslation } from 'react-i18next';
 import { buildSetlistEntries } from '../lib/setlistBreaks';
+
+const SONG_IMPORT_WRITE_CONCURRENCY = 4;
+
+async function mapSettledWithConcurrency<Item, Value>(
+  items: Item[],
+  concurrency: number,
+  worker: (item: Item, index: number) => Promise<Value>,
+  onProgress?: (done: number, total: number) => void,
+): Promise<Array<PromiseSettledResult<Value>>> {
+  const results = new Array<PromiseSettledResult<Value>>(items.length);
+  let nextIndex = 0;
+  let completed = 0;
+
+  async function runWorker() {
+    while (nextIndex < items.length) {
+      const index = nextIndex;
+      nextIndex += 1;
+      try {
+        results[index] = { status: 'fulfilled', value: await worker(items[index], index) };
+      } catch (reason) {
+        results[index] = { status: 'rejected', reason };
+      }
+      completed += 1;
+      onProgress?.(completed, items.length);
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => runWorker()));
+  return results;
+}
 
 export default function BandDetailPage() {
   const { t } = useTranslation();
@@ -137,6 +168,7 @@ export default function BandDetailPage() {
   const [songImportStage, setSongImportStage] = useState<'start' | 'review' | 'summary' | null>(null);
   const [songImportReview, setSongImportReview] = useState<SongImportReview | null>(null);
   const [songImportSummary, setSongImportSummary] = useState<SongImportSummary | null>(null);
+  const [songImportProgress, setSongImportProgress] = useState<SongImportProgress | null>(null);
   const songListImportInputRef = useRef<HTMLInputElement>(null);
   const [isImportingSongList, setIsImportingSongList] = useState(false);
   const setlistImportInputRef = useRef<HTMLInputElement>(null);
@@ -262,6 +294,12 @@ export default function BandDetailPage() {
     setSongImportStage(null);
     setSongImportReview(null);
     setSongImportSummary(null);
+    setSongImportProgress(null);
+  };
+
+  const reportSongImportProgress = (progress: SongImportProgress) => {
+    if (progress.done !== progress.total && progress.done !== 1 && progress.done % 25 !== 0) return;
+    setSongImportProgress(progress);
   };
 
   const handleImportSongs = async (files: File[] | FileList | null) => {
@@ -275,10 +313,11 @@ export default function BandDetailPage() {
     setSongImportStage('start');
     setSongImportReview(null);
     setSongImportSummary(null);
+    setSongImportProgress(null);
     try {
       // Loose song files, .zip archives and SongbookPro backups all flatten to a list of
       // parsed drafts; per-entry parse failures are collected, not fatal.
-      const { items, setlists, errors } = await expandSongImportSelection(files);
+      const { items, setlists, errors } = await expandSongImportSelection(files, reportSongImportProgress);
       setSongImportReview({
         bandId: band.id,
         items: planSongImports(items, bandSongs),
@@ -291,6 +330,7 @@ export default function BandDetailPage() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('importErrors.failedToParse'), { duration: 8000 });
     } finally {
+      setSongImportProgress(null);
       setIsImportingSongs(false);
     }
   };
@@ -304,6 +344,7 @@ export default function BandDetailPage() {
     }
 
     setIsImportingSongs(true);
+    setSongImportProgress({ stage: 'importing', done: 0, total: songImportReview.items.length });
     const songIdByRef = new Map<string, string>();
     const successfulSongIdByKey = new Map<string, string>();
     const replacementTargetIds = new Set<string>();
@@ -311,7 +352,7 @@ export default function BandDetailPage() {
     let attachmentsFailed = 0;
     let nextImportSortOrder = bandSongs.reduce((max, song) => Math.max(max, song.sortOrder ?? -1), -1) + 1;
 
-    const operations = songImportReview.items.map(async (planned) => {
+    const importSong = async (planned: (typeof songImportReview.items)[number]) => {
       const action = actions[planned.key] ?? planned.action;
       if (action === 'skip') {
         // A skipped library duplicate can still satisfy a setlist reference from the same backup.
@@ -361,7 +402,7 @@ export default function BandDetailPage() {
 
       const error = replacing
         ? await updateBandSong(band.id, song, planned.existing)
-        : await addSongToBandLibrary(band.id, song, { preserveSortOrder: true });
+        : await addSongToBandLibrary(band.id, song, { preserveSortOrder: true, deferCache: true });
       if (error) throw new Error(error);
 
       successfulSongIdByKey.set(planned.key, song.id);
@@ -396,9 +437,17 @@ export default function BandDetailPage() {
         }
       }
       return replacing ? 'replace' as const : 'add' as const;
-    });
+    };
 
-    const results = await Promise.allSettled(operations);
+    // Thousands of songs must not become thousands of simultaneous requests. A small
+    // worker pool keeps mobile browsers and the band API responsive while still making
+    // practical progress through large legitimate songbooks.
+    const results = await mapSettledWithConcurrency(
+      songImportReview.items,
+      SONG_IMPORT_WRITE_CONCURRENCY,
+      importSong,
+      (done, total) => reportSongImportProgress({ stage: 'importing', done, total }),
+    );
     let added = 0;
     let replaced = 0;
     let skipped = 0;
@@ -497,6 +546,23 @@ export default function BandDetailPage() {
       }
     }
 
+    // Large imports intentionally defer hundreds/thousands of individual cache writes;
+    // refresh once so retry planning and the underlying library see the final server state.
+    let refreshFailed = false;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        await refreshBandSongs(band.id);
+        refreshFailed = false;
+        break;
+      } catch (error) {
+        refreshFailed = true;
+        console.error('Failed to refresh songs after import.', error);
+      }
+    }
+    if (refreshFailed) {
+      failures.push({ name: t('songImport.libraryRefresh'), message: t('songImport.libraryRefreshFailed') });
+    }
+
     setSongImportSummary({
       added,
       replaced,
@@ -507,6 +573,7 @@ export default function BandDetailPage() {
       failures,
     });
     setSongImportStage('summary');
+    setSongImportProgress(null);
     setIsImportingSongs(false);
   };
 
@@ -1019,6 +1086,7 @@ export default function BandDetailPage() {
           review={songImportReview}
           summary={songImportSummary}
           busy={isImportingSongs}
+          progress={songImportProgress}
           onFilesSelected={(files) => void handleImportSongs(files)}
           onImport={(actions) => void runSongImport(actions)}
           onClose={closeSongImport}

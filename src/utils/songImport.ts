@@ -1,5 +1,7 @@
 import i18n from '../i18n';
 import JSZip from 'jszip';
+import { BlobReader, Writer, ZipReader } from '@zip.js/zip.js';
+import type { Entry, FileEntry } from '@zip.js/zip.js';
 import type { Song } from '../types';
 import { parsePastedSong } from './chordFormatParser';
 import { parseSongFile } from './parseSongFile';
@@ -10,8 +12,23 @@ const SONG_TEXT_EXTENSIONS = ['.txt', '.md', '.chordpro', '.chopro', '.pro', '.c
 /** Text charts are small; these limits keep a mistaken or hostile archive from exhausting the browser. */
 export const MAX_SONG_IMPORT_FILE_BYTES = 1024 * 1024;
 export const MAX_SONG_IMPORT_ARCHIVE_BYTES = 25 * 1024 * 1024;
-export const MAX_SONG_IMPORT_ARCHIVE_ENTRIES = 500;
-export const MAX_SONG_IMPORT_ARCHIVE_TEXT_BYTES = 10 * 1024 * 1024;
+export const MAX_SONG_IMPORT_ARCHIVE_ENTRIES = 5000;
+export const MAX_SONG_IMPORT_ARCHIVE_TOTAL_ENTRIES = 10_000;
+export const MAX_SONG_IMPORT_ARCHIVE_TEXT_BYTES = 32 * 1024 * 1024;
+
+const MEBIBYTE = 1024 * 1024;
+
+function formatMebibytes(bytes: number): string {
+  return `${Math.round(bytes / MEBIBYTE)} MB`;
+}
+
+export interface SongImportProgress {
+  stage: 'reading' | 'importing';
+  done: number;
+  total: number;
+}
+
+export type SongImportProgressCallback = (progress: SongImportProgress) => void;
 
 export type ImportedSongDraft = {
   title: string;
@@ -164,66 +181,203 @@ export interface ExpandSongImportResult {
   errors: Array<{ name: string; message: string }>;
 }
 
-function zipEntryUncompressedSize(entry: JSZip.JSZipObject): number | undefined {
-  const size = (entry as unknown as { _data?: { uncompressedSize?: unknown } })._data?.uncompressedSize;
-  return typeof size === 'number' && Number.isFinite(size) ? size : undefined;
+class ArchiveRejectionError extends Error {}
+
+type ExtractionBudget = {
+  remaining: number;
+  exceeded: boolean;
+};
+
+/**
+ * Incremental text writer used instead of materialising an archive, or even a whole
+ * entry batch, before validation. The byte cap is enforced while decompressing so a
+ * forged central-directory size cannot turn a small archive into an unbounded string.
+ */
+class LimitedTextWriter extends Writer<string> {
+  private readonly decoder = new TextDecoder();
+  private text = '';
+  private fileBytes = 0;
+
+  constructor(
+    private readonly budget: ExtractionBudget,
+    private readonly fileTooLargeMessage: string,
+    private readonly archiveTooLargeMessage: string,
+  ) {
+    super();
+  }
+
+  override writeUint8Array(array: Uint8Array): Promise<void> {
+    if (array.byteLength > this.budget.remaining) {
+      this.budget.exceeded = true;
+      this.budget.remaining = 0;
+      throw new Error(this.archiveTooLargeMessage);
+    }
+    // Count decompression work even when the entry then fails its own size check;
+    // otherwise thousands of oversized entries could still force excessive decompression.
+    this.budget.remaining -= array.byteLength;
+    this.fileBytes += array.byteLength;
+    if (this.fileBytes > MAX_SONG_IMPORT_FILE_BYTES) {
+      throw new Error(this.fileTooLargeMessage);
+    }
+    this.text += this.decoder.decode(array, { stream: true });
+    return Promise.resolve();
+  }
+
+  override getData(): Promise<string> {
+    this.text += this.decoder.decode();
+    return Promise.resolve(this.text);
+  }
 }
 
-async function expandZipArchive(file: File, result: ExpandSongImportResult): Promise<void> {
+function zipEntryPathIsSafe(fileName: string): boolean {
+  if (!fileName || fileName.includes('\0') || fileName.includes('\\') || fileName.startsWith('/')) return false;
+  if (/^[a-zA-Z]:/.test(fileName)) return false;
+  return !fileName.split('/').some((segment) => segment === '..');
+}
+
+function isSkippedZipMetadata(fileName: string): boolean {
+  return fileName.startsWith('__MACOSX/') || (fileName.split('/').pop() ?? '').startsWith('.');
+}
+
+function isSongZipEntry(entry: Entry): entry is FileEntry {
+  return !entry.directory
+    && hasTextSongExtension(entry.filename)
+    && !isSkippedZipMetadata(entry.filename);
+}
+
+interface ZipScanResult {
+  hasSongbookProData: boolean;
+  songEntryCount: number;
+  unsafePaths: string[];
+}
+
+async function scanZipEntries(reader: ZipReader<Blob>): Promise<ZipScanResult> {
+  let totalEntries = 0;
+  let songEntryCount = 0;
+  let declaredSize = 0;
+  let hasSongbookProData = false;
+  const unsafePaths: string[] = [];
+
+  for await (const entry of reader.getEntriesGenerator()) {
+    totalEntries += 1;
+    if (totalEntries > MAX_SONG_IMPORT_ARCHIVE_TOTAL_ENTRIES) {
+      throw new ArchiveRejectionError(i18n.t('importErrors.archiveHasTooManyEntries', { count: MAX_SONG_IMPORT_ARCHIVE_TOTAL_ENTRIES }));
+    }
+    if (!entry.directory && entry.filename === SONGBOOK_PRO_DATA_FILE) hasSongbookProData = true;
+    if (!isSongZipEntry(entry)) continue;
+    if (!zipEntryPathIsSafe(entry.filename)) {
+      unsafePaths.push(entry.filename);
+      continue;
+    }
+    songEntryCount += 1;
+    if (songEntryCount > MAX_SONG_IMPORT_ARCHIVE_ENTRIES) {
+      throw new ArchiveRejectionError(i18n.t('importErrors.archiveHasTooManyFiles', { count: MAX_SONG_IMPORT_ARCHIVE_ENTRIES }));
+    }
+    // Entries over the per-file cap are reported and skipped without decompression, so
+    // their declared bytes must not consume the budget for songs that will actually extract.
+    if (entry.uncompressedSize <= MAX_SONG_IMPORT_FILE_BYTES) declaredSize += entry.uncompressedSize;
+    if (declaredSize > MAX_SONG_IMPORT_ARCHIVE_TEXT_BYTES) {
+      throw new ArchiveRejectionError(i18n.t('importErrors.archiveContentsTooLarge', { limit: formatMebibytes(MAX_SONG_IMPORT_ARCHIVE_TEXT_BYTES) }));
+    }
+  }
+
+  return { hasSongbookProData, songEntryCount, unsafePaths };
+}
+
+async function expandZipArchive(
+  file: File,
+  result: ExpandSongImportResult,
+  onProgress?: SongImportProgressCallback,
+): Promise<void> {
   if (typeof file.size === 'number' && file.size > MAX_SONG_IMPORT_ARCHIVE_BYTES) {
-    result.errors.push({ name: file.name, message: i18n.t('importErrors.archiveTooLarge', { limit: '25 MB' }) });
+    result.errors.push({ name: file.name, message: i18n.t('importErrors.archiveTooLarge', { limit: formatMebibytes(MAX_SONG_IMPORT_ARCHIVE_BYTES) }) });
     return;
   }
 
-  let zip: JSZip;
+  const reader = new ZipReader(new BlobReader(file));
+  let scan: ZipScanResult;
   try {
-    zip = await JSZip.loadAsync(await file.arrayBuffer());
-  } catch {
-    result.errors.push({ name: file.name, message: i18n.t('importErrors.couldNotReadThisZipArchive') });
+    scan = await scanZipEntries(reader);
+  } catch (err) {
+    result.errors.push({
+      name: file.name,
+      message: err instanceof ArchiveRejectionError ? err.message : i18n.t('importErrors.couldNotReadThisZipArchive'),
+    });
+    await reader.close().catch(() => {});
     return;
   }
 
-  if (zip.file(SONGBOOK_PRO_DATA_FILE)) {
+  if (scan.hasSongbookProData) {
+    await reader.close().catch(() => {});
+    // SongbookPro backups carry PDFs and setlists in a separate format. Keep that parser
+    // on the existing JSZip path; its own stricter backup/data/extraction caps still apply.
+    let zip: JSZip;
+    try {
+      zip = await JSZip.loadAsync(await file.arrayBuffer());
+    } catch {
+      result.errors.push({ name: file.name, message: i18n.t('importErrors.couldNotReadThisZipArchive') });
+      return;
+    }
     await expandSongbookProBackup(zip, file.name, result);
     return;
   }
 
-  const entries = Object.values(zip.files).filter(
-    (entry) => !entry.dir
-      && hasTextSongExtension(entry.name)
-      && !entry.name.startsWith('__MACOSX/')
-      && !entry.name.split('/').pop()!.startsWith('.'),
-  );
-
-  if (entries.length === 0) {
+  if (scan.songEntryCount === 0) {
     result.errors.push({ name: file.name, message: i18n.t('importErrors.noSongFilesFoundInsideThis') });
-    return;
-  }
-  if (entries.length > MAX_SONG_IMPORT_ARCHIVE_ENTRIES) {
-    result.errors.push({ name: file.name, message: i18n.t('importErrors.archiveHasTooManyFiles', { count: MAX_SONG_IMPORT_ARCHIVE_ENTRIES }) });
+    await reader.close().catch(() => {});
     return;
   }
 
-  const declaredSize = entries.reduce((sum, entry) => sum + (zipEntryUncompressedSize(entry) ?? 0), 0);
-  if (declaredSize > MAX_SONG_IMPORT_ARCHIVE_TEXT_BYTES) {
-    result.errors.push({ name: file.name, message: i18n.t('importErrors.archiveContentsTooLarge', { limit: '10 MB' }) });
-    return;
+  for (const unsafePath of scan.unsafePaths) {
+    result.errors.push({ name: `${file.name} › ${unsafePath}`, message: i18n.t('importErrors.unsafeArchivePath') });
   }
 
-  let extractedSize = 0;
-  for (const entry of entries) {
-    const label = `${file.name} › ${entry.name}`;
-    try {
-      const raw = await entry.async('string');
-      extractedSize += raw.length;
-      if (raw.length > MAX_SONG_IMPORT_FILE_BYTES || extractedSize > MAX_SONG_IMPORT_ARCHIVE_TEXT_BYTES) {
-        throw new Error(i18n.t('importErrors.archiveContentsTooLarge', { limit: '10 MB' }));
+  const archiveItems: ExpandedSongImport[] = [];
+  const archiveErrors: Array<{ name: string; message: string }> = [];
+  const budget: ExtractionBudget = { remaining: MAX_SONG_IMPORT_ARCHIVE_TEXT_BYTES, exceeded: false };
+  let processed = 0;
+
+  try {
+    for await (const entry of reader.getEntriesGenerator()) {
+      if (!isSongZipEntry(entry) || !zipEntryPathIsSafe(entry.filename)) continue;
+      processed += 1;
+      const label = `${file.name} › ${entry.filename}`;
+      if (entry.uncompressedSize > MAX_SONG_IMPORT_FILE_BYTES) {
+        archiveErrors.push({ name: label, message: i18n.t('importErrors.fileTooLarge', { limit: formatMebibytes(MAX_SONG_IMPORT_FILE_BYTES) }) });
+      } else {
+        try {
+          // Entries are already extracted one at a time; a worker pool would only add memory.
+          const raw = await entry.getData(new LimitedTextWriter(
+            budget,
+            i18n.t('importErrors.fileTooLarge', { limit: formatMebibytes(MAX_SONG_IMPORT_FILE_BYTES) }),
+            i18n.t('importErrors.archiveContentsTooLarge', { limit: formatMebibytes(MAX_SONG_IMPORT_ARCHIVE_TEXT_BYTES) }),
+          ), { useWebWorkers: false });
+          archiveItems.push({ name: label, draft: parseImportedSongText(entry.filename, raw) });
+        } catch (err) {
+          archiveErrors.push({ name: label, message: err instanceof Error ? err.message : i18n.t('importErrors.failedToParse') });
+          if (budget.exceeded) {
+            throw new ArchiveRejectionError(i18n.t('importErrors.archiveContentsTooLarge', { limit: formatMebibytes(MAX_SONG_IMPORT_ARCHIVE_TEXT_BYTES) }));
+          }
+        }
       }
-      result.items.push({ name: label, draft: parseImportedSongText(entry.name, raw) });
-    } catch (err) {
-      result.errors.push({ name: label, message: err instanceof Error ? err.message : i18n.t('importErrors.failedToParse') });
+      onProgress?.({ stage: 'reading', done: processed, total: scan.songEntryCount });
     }
+  } catch (err) {
+    if (!(err instanceof ArchiveRejectionError)) {
+      archiveErrors.push({ name: file.name, message: i18n.t('importErrors.couldNotReadThisZipArchive') });
+    } else {
+      archiveErrors.push({ name: file.name, message: err.message });
+    }
+    // Extraction-limit failures are archive-wide safety rejections. Do not offer a partial
+    // import crafted before the bomb/oversized content was discovered.
+    result.errors.push(...archiveErrors);
+    return;
+  } finally {
+    await reader.close().catch(() => {});
   }
+
+  result.items.push(...archiveItems);
+  result.errors.push(...archiveErrors);
 }
 
 async function expandSongbookProBackup(zip: JSZip, archiveName: string, result: ExpandSongImportResult): Promise<void> {
@@ -258,18 +412,22 @@ async function expandSongbookProBackup(zip: JSZip, archiveName: string, result: 
  * Turn a user's file selection (loose song files and/or `.zip` archives) into a flat list
  * of parsed song drafts, collecting per-entry errors instead of failing the whole batch.
  */
-export async function expandSongImportSelection(files: File[] | FileList): Promise<ExpandSongImportResult> {
+export async function expandSongImportSelection(
+  files: File[] | FileList,
+  onProgress?: SongImportProgressCallback,
+): Promise<ExpandSongImportResult> {
   const result: ExpandSongImportResult = { items: [], setlists: [], errors: [] };
+  const selection = Array.from(files);
 
-  for (const file of Array.from(files)) {
+  for (const file of selection) {
     if (isZipFile(file)) {
-      await expandZipArchive(file, result);
-      continue;
-    }
-    try {
-      result.items.push({ name: file.name, draft: await parseImportedSongFile(file) });
-    } catch (err) {
-      result.errors.push({ name: file.name, message: err instanceof Error ? err.message : i18n.t('importErrors.failedToParse') });
+      await expandZipArchive(file, result, onProgress);
+    } else {
+      try {
+        result.items.push({ name: file.name, draft: await parseImportedSongFile(file) });
+      } catch (err) {
+        result.errors.push({ name: file.name, message: err instanceof Error ? err.message : i18n.t('importErrors.failedToParse') });
+      }
     }
   }
 

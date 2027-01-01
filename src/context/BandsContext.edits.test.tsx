@@ -10,6 +10,7 @@ const server = vi.hoisted(() => ({
   writes: [] as unknown[][],
   lists: [] as string[],
   failPatch: null as string | null,
+  songListDelays: [] as Promise<void>[],
 }));
 
 vi.mock('./AuthContext', () => ({
@@ -20,7 +21,12 @@ vi.mock('../lib/dataClient', () => {
   const crud = (key: string) => ({
     list: async () => {
       server.lists.push(key);
-      return server.rows[key].map((row) => ({ ...row }));
+      const rows = server.rows[key].map((row) => ({ ...row }));
+      if (key === 'songs') {
+        const delay = server.songListDelays.shift();
+        if (delay) await delay;
+      }
+      return rows;
     },
     create: async (_bandId: string, item: Row) => {
       server.writes.push(['create', key, item]);
@@ -96,6 +102,7 @@ beforeEach(() => {
   server.rows = { songs: [], songLists: [], setlists: [], riders: [], tours: [], gigs: [], pressKits: [] };
   server.writes = [];
   server.failPatch = null;
+  server.songListDelays = [];
 });
 
 describe('editing a list a bandmate has changed since it was loaded', () => {
@@ -157,6 +164,27 @@ describe('loading a band again', () => {
   });
 });
 
+describe('loading songs', () => {
+  it('serializes overlapping library refreshes so the newest snapshot wins', async () => {
+    server.rows.songs = [{ id: 'old', title: 'Old', chordpro: '', sortOrder: 0 }];
+    await ready();
+    let releaseFirst!: () => void;
+    server.songListDelays.push(new Promise<void>((resolve) => { releaseFirst = resolve; }));
+
+    const first = api.refreshBandSongs('band-1');
+    await act(async () => { await Promise.resolve(); });
+    server.rows.songs = [
+      { id: 'old', title: 'Old', chordpro: '', sortOrder: 0 },
+      { id: 'new', title: 'New', chordpro: '', sortOrder: 1 },
+    ];
+    const second = api.refreshBandSongs('band-1');
+    releaseFirst();
+    await act(async () => { await Promise.all([first, second]); });
+
+    expect(api.bandSongsByBandId['band-1'].map((song) => song.id)).toEqual(['old', 'new']);
+  });
+});
+
 describe('adding', () => {
   it('shows a new song without loading the whole library again', async () => {
     server.rows.songs = [{ id: 'old', title: 'Old', chordpro: '', sortOrder: 0 }];
@@ -173,6 +201,20 @@ describe('adding', () => {
     await waitFor(() => expect(api.bands).toHaveLength(1));
     await run(() => api.addSongToBandLibrary('band-1', { id: 'new', title: 'New', language: 'en', chordpro: '' }));
     expect(api.bandSongsByBandId['band-1']).toHaveLength(2);
+  });
+
+  it('can defer per-song cache updates during a bulk import', async () => {
+    server.rows.songs = [{ id: 'old', title: 'Old', chordpro: '', sortOrder: 0 }];
+    await ready();
+    server.lists = [];
+
+    expect(await run(() => api.addSongToBandLibrary('band-1', { id: 'new', title: 'New', language: 'en', chordpro: '' }, { deferCache: true }))).toBeNull();
+    expect(api.bandSongsByBandId['band-1'].map((song) => song.id)).toEqual(['old']);
+    expect(server.rows.songs.map((song) => song.id)).toEqual(['old', 'new']);
+    expect(server.lists).toEqual([]);
+
+    await act(async () => { await api.refreshBandSongs('band-1'); });
+    expect(api.bandSongsByBandId['band-1'].map((song) => song.id)).toEqual(['old', 'new']);
   });
 });
 

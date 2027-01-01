@@ -20,10 +20,20 @@ function textFile(name: string, content: string, type = 'text/plain', size = con
 }
 
 function zipFile(name: string, buffer: ArrayBuffer): File {
+  const bytes = new Uint8Array(buffer);
+  const slice = (start = 0, end = bytes.byteLength) => {
+    const part = bytes.slice(start, end);
+    return {
+      size: part.byteLength,
+      arrayBuffer: () => Promise.resolve(part.buffer),
+    };
+  };
   return {
     name,
     type: 'application/zip',
+    size: bytes.byteLength,
     arrayBuffer: () => Promise.resolve(buffer),
+    slice,
   } as unknown as File;
 }
 
@@ -130,7 +140,7 @@ describe('expandSongImportSelection', () => {
 
     const result = await expandSongImportSelection([zipFile('too-many.zip', buffer)]);
     expect(result.items).toHaveLength(0);
-    expect(result.errors[0].message).toMatch(/more than 500/i);
+    expect(result.errors[0].message).toMatch(/more than 5000/i);
   });
 
   it('reports a zip with no recognisable song files', async () => {
@@ -142,6 +152,129 @@ describe('expandSongImportSelection', () => {
     expect(result.items).toHaveLength(0);
     expect(result.errors[0].message).toMatch(/no song files/i);
   });
+
+  it('accepts an archive with several thousand small ChordPro files and reports progress', async () => {
+    const zip = new JSZip();
+    const count = 2500;
+    for (let index = 0; index < count; index += 1) {
+      const lyrics = Array.from({ length: 12 }, (_, line) => `[C]Line ${line} [G]of song ${index}`).join('\n');
+      zip.file(`songs/Song ${index}.cho`, `{title: Song ${index}}\n{artist: Artist ${index % 25}}\n${lyrics}`);
+    }
+    const buffer = await zip.generateAsync({ type: 'arraybuffer' });
+    const progress: Array<{ done: number; total: number }> = [];
+
+    const result = await expandSongImportSelection([zipFile('large.zip', buffer)], (update) => {
+      if (update.stage === 'reading') progress.push({ done: update.done, total: update.total });
+    });
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.items).toHaveLength(count);
+    expect(result.items[0].draft.title).toBe('Song 0');
+    expect(result.items[count - 1].draft.artist).toBe(`Artist ${(count - 1) % 25}`);
+    expect(progress[progress.length - 1]).toEqual({ done: count, total: count });
+  }, 20_000);
+
+  it('keeps malformed archive entries isolated from valid songs', async () => {
+    const zip = new JSZip();
+    zip.file('valid.cho', '{title: Valid}\n[C]good');
+    zip.file('empty.cho', '   ');
+    const buffer = await zip.generateAsync({ type: 'arraybuffer' });
+
+    const result = await expandSongImportSelection([zipFile('mixed.zip', buffer)]);
+
+    expect(result.items.map((item) => item.draft.title)).toEqual(['Valid']);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0].name).toContain('empty.cho');
+    expect(result.errors[0].message).toMatch(/empty/i);
+  });
+
+  it('skips malicious archive paths without discarding safe songs', async () => {
+    const zip = new JSZip();
+    zip.file('../evil.cho', '[C]evil');
+    zip.file('safe/../evil.cho', '[C]evil');
+    zip.file('C:/evil.cho', '[C]evil');
+    zip.file('dir\\evil.cho', '[C]evil');
+    zip.file('valid/safe.cho', '{title: Safe}\n[C]good');
+    const buffer = await zip.generateAsync({ type: 'arraybuffer' });
+
+    const result = await expandSongImportSelection([zipFile('paths.zip', buffer)]);
+
+    expect(result.items.map((item) => item.draft.title)).toEqual(['Safe']);
+    expect(result.errors).toHaveLength(4);
+    expect(result.errors.every((error) => error.message.match(/unsafe file path/i))).toBe(true);
+  });
+
+  it('rejects an oversized archive entry while importing other valid songs', async () => {
+    const zip = new JSZip();
+    zip.file('oversized.cho', 'x'.repeat(MAX_SONG_IMPORT_FILE_BYTES + 1));
+    zip.file('valid.cho', '{title: Valid}\n[C]good');
+    const buffer = await zip.generateAsync({ type: 'arraybuffer' });
+
+    const result = await expandSongImportSelection([zipFile('oversized.zip', buffer)]);
+
+    expect(result.items.map((item) => item.draft.title)).toEqual(['Valid']);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0].message).toMatch(/larger than 1 MB/i);
+  }, 10_000);
+
+  it('does not charge undecompressed oversized entries against the archive extraction cap', async () => {
+    const zip = new JSZip();
+    const oversizedText = 'x'.repeat(MAX_SONG_IMPORT_FILE_BYTES + 1);
+    for (let index = 0; index < 33; index += 1) {
+      zip.file(`oversized-${index}.cho`, oversizedText);
+    }
+    zip.file('valid.cho', '{title: Valid}\n[C]good');
+    const buffer = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+
+    const result = await expandSongImportSelection([zipFile('oversized-entries.zip', buffer)]);
+
+    expect(result.items.map((item) => item.draft.title)).toEqual(['Valid']);
+    expect(result.errors).toHaveLength(33);
+    expect(result.errors.every((error) => error.message.match(/larger than 1 MB/i))).toBe(true);
+  }, 20_000);
+
+  it('rejects archives whose expanded song text exceeds the extraction cap', async () => {
+    const zip = new JSZip();
+    const compressedBombText = 'x'.repeat(MAX_SONG_IMPORT_FILE_BYTES);
+    for (let index = 0; index < 33; index += 1) {
+      zip.file(`bomb-${index}.cho`, compressedBombText);
+    }
+    const buffer = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+
+    const result = await expandSongImportSelection([zipFile('zip-bomb.zip', buffer)]);
+
+    expect(buffer.byteLength).toBeLessThan(1024 * 1024);
+    expect(result.items).toHaveLength(0);
+    expect(result.errors.some((error) => error.message.match(/larger than 32 MB/i))).toBe(true);
+  }, 20_000);
+
+  it('rejects entries whose central-directory sizes are forged without discarding valid songs', async () => {
+    const zip = new JSZip();
+    const compressedBombText = 'x'.repeat(128 * 1024);
+    const forgedEntryCount = 3;
+    for (let index = 0; index < forgedEntryCount; index += 1) {
+      zip.file(`forged-${index}.cho`, compressedBombText);
+    }
+    zip.file('valid.cho', '{title: Valid}\n[C]good');
+    const buffer = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+    const bytes = new Uint8Array(buffer);
+    const view = new DataView(buffer);
+    let centralEntries = 0;
+    for (let index = 0; index < bytes.length - 4; index += 1) {
+      if (view.getUint32(index, true) !== 0x02014b50) continue;
+      centralEntries += 1;
+      const fileNameLength = view.getUint16(index + 28, true);
+      const fileName = new TextDecoder().decode(bytes.slice(index + 46, index + 46 + fileNameLength));
+      if (fileName.startsWith('forged-')) view.setUint32(index + 24, 1, true);
+    }
+
+    const result = await expandSongImportSelection([zipFile('forged-sizes.zip', buffer)]);
+
+    expect(centralEntries).toBe(forgedEntryCount + 1);
+    expect(result.items.map((item) => item.draft.title)).toEqual(['Valid']);
+    expect(result.errors).toHaveLength(forgedEntryCount);
+    expect(result.errors.every((error) => error.message.match(/invalid uncompressed size/i))).toBe(true);
+  }, 20_000);
 });
 
 describe('Songbook Pro backups', () => {
@@ -170,7 +303,7 @@ describe('Songbook Pro backups', () => {
     zip.file('dataFile.hash', 'x');
     zip.file('pdf/abc.pdf', '%PDF-1.4');
     const buffer = await zip.generateAsync({ type: 'arraybuffer' });
-    return { name: 'SongbookPro Backup.sbpbackup', type: '', arrayBuffer: () => Promise.resolve(buffer) } as unknown as File;
+    return zipFile('SongbookPro Backup.sbpbackup', buffer);
   }
 
   it('imports songs with their metadata, skipping deleted ones', async () => {

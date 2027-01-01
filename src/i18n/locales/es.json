@@ -1703,7 +1703,9 @@
     "fileTooLarge": "Este archivo supera {{limit}}.",
     "archiveTooLarge": "Este archivo comprimido supera {{limit}}.",
     "archiveHasTooManyFiles": "Este archivo comprimido tiene más de {{count}} archivos de canciones.",
+    "archiveHasTooManyEntries": "Este archivo comprimido tiene más de {{count}} archivos.",
     "archiveContentsTooLarge": "Los archivos de canciones de este archivo comprimido superan {{limit}}.",
+    "unsafeArchivePath": "Este archivo comprimido contiene una ruta de archivo insegura.",
     "anotherReplacementTargetsSong": "Otro archivo seleccionado ya está reemplazando esta canción."
   },
   "bandErrors": {
@@ -2013,7 +2015,15 @@
     "keyValue": "Tonalidad {{key}}",
     "actionFor": "Acción de importación para {{title}}",
     "noSongsFound": "No se encontraron canciones legibles en los archivos seleccionados.",
+    "reviewPages": "Páginas de revisión",
+    "previousPage": "Anterior",
+    "nextPage": "Siguiente",
+    "reviewPage": "Página {{page}} de {{pages}}",
     "importing": "Importando…",
+    "readingProgress": "Leyendo archivos {{done}} de {{total}}…",
+    "importingProgress": "Importando canciones {{done}} de {{total}}…",
+    "libraryRefresh": "Actualización de la biblioteca",
+    "libraryRefreshFailed": "Las canciones se guardaron, pero no se pudo actualizar la biblioteca. Recarga antes de importar de nuevo.",
     "importSelected_one": "Importar {{count}} canción",
     "importSelected_other": "Importar {{count}} canciones",
     "importSelected_many": "Importar {{count}} canciones",
@@ -2059,7 +2069,7 @@
       },
       "songbook19": {
         "name": "Songbook19",
-        "description": "Archivos ChordPro individuales gratuitos además de grandes libros Word/PDF. No hay archivo ChordPro masivo verificado."
+        "description": "Archivos ChordPro individuales gratuitos además de grandes libros Word/PDF. Usa Download Individual Files → SONGBOOK LITE → CHORDPRO FILES para el ZIP completo."
       },
       "chordie": {
         "name": "Chordie",
