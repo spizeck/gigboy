@@ -16,6 +16,20 @@ const SONG_TYPE_CHORDPRO = 1;
 const SONG_TYPE_PDF = 2;
 const SET_ITEM_TYPE_SONG = 1;
 
+// Backups are zip files too: cap what their JSON and PDF payloads may decompress to.
+const MAX_SONGBOOK_PRO_DATA_BYTES = 10 * 1024 * 1024;
+const MAX_SONGBOOK_PRO_EXTRACTED_BYTES = 50 * 1024 * 1024;
+const MAX_SONGBOOK_PRO_SONGS = 500;
+
+function zipEntryUncompressedSize(entry: JSZip.JSZipObject): number | undefined {
+  const size = (entry as unknown as { _data?: { uncompressedSize?: unknown } })._data?.uncompressedSize;
+  return typeof size === 'number' && Number.isFinite(size) ? size : undefined;
+}
+
+function archiveTooLargeError(limit: string): Error {
+  return new Error(i18n.t('importErrors.archiveContentsTooLarge', { limit }));
+}
+
 interface SongbookProSong {
   Id?: number;
   name?: string;
@@ -142,11 +156,22 @@ function songDraft(song: SongbookProSong, chordpro: string, warnings: string[], 
 
 /** Read the songs and sets out of an already-opened Songbook Pro backup archive. */
 export async function readSongbookProBackup(zip: JSZip, archiveName: string): Promise<SongbookProBackup> {
+  const entries = Object.values(zip.files).filter((entry) => !entry.dir);
+  const declaredTotal = entries.reduce((sum, entry) => sum + (zipEntryUncompressedSize(entry) ?? 0), 0);
+  if (declaredTotal > MAX_SONGBOOK_PRO_EXTRACTED_BYTES) throw archiveTooLargeError('50 MB');
+
   const dataEntry = zip.file(SONGBOOK_PRO_DATA_FILE);
   if (!dataEntry) throw new Error(i18n.t('importErrors.thisIsNotASongbookPro'));
-  const data = parseSongbookProDataFile(await dataEntry.async('string'));
+  if ((zipEntryUncompressedSize(dataEntry) ?? 0) > MAX_SONGBOOK_PRO_DATA_BYTES) throw archiveTooLargeError('10 MB');
+  const rawData = await dataEntry.async('string');
+  if (rawData.length > MAX_SONGBOOK_PRO_DATA_BYTES) throw archiveTooLargeError('10 MB');
+  const data = parseSongbookProDataFile(rawData);
+  if (data.songs.length > MAX_SONGBOOK_PRO_SONGS) {
+    throw new Error(i18n.t('importErrors.archiveHasTooManyFiles', { count: MAX_SONGBOOK_PRO_SONGS }));
+  }
 
   const result: SongbookProBackup = { songs: [], setlists: [], errors: [] };
+  let extractedSize = rawData.length;
 
   for (const song of data.songs) {
     if (typeof song !== 'object' || song === null || isDeleted(song.Deleted) || typeof song.Id !== 'number') continue;
@@ -161,6 +186,8 @@ export async function readSongbookProBackup(zip: JSZip, archiveName: string): Pr
         continue;
       }
       const blob = await pdfEntry.async('blob');
+      extractedSize += blob.size;
+      if (extractedSize > MAX_SONGBOOK_PRO_EXTRACTED_BYTES) throw archiveTooLargeError('50 MB');
       const file = new File([blob], `${title}.pdf`, { type: 'application/pdf' });
       result.songs.push({ sourceId: song.Id, draft: songDraft(song, '', []), attachments: [file] });
       continue;
