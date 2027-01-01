@@ -7383,18 +7383,21 @@ input, select, textarea { font: inherit; color: var(--text); }
 }
 
 .concert-keyboard-panel {
-  position: absolute;
-  z-index: 5;
-  left: var(--space-md);
-  right: var(--space-md);
-  bottom: var(--space-md);
-  max-height: 44%;
+  flex: 0 0 auto;
+  max-height: 38%;
+  margin: 0 var(--space-md) var(--space-md);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 .concert-keyboard-panel--above-nav {
-  bottom: calc(var(--space-md) + var(--concert-nav-reserve, 3.75rem));
+  margin-bottom: calc(var(--space-md) + var(--concert-nav-reserve, 3.75rem));
+}
+
+/* With the panel in the chart lane it supplies the bottom room itself; keeping the
+   viewport's separate nav-button reserve would shrink the measured pages twice. */
+.concert-mode--nav-buttons .concert-song-surface--paged .concert-chart-lane:has(.concert-keyboard-panel) > .concert-page-viewport {
+  margin-bottom: 0;
 }
 
 .concert-keyboard-panel .keyboard-chord-panel {
@@ -7405,8 +7408,7 @@ input, select, textarea { font: inherit; color: var(--text); }
 
 @media (max-width: 600px) {
   .concert-keyboard-panel {
-    left: var(--space-xs);
-    right: var(--space-xs);
+    margin-inline: var(--space-xs);
     max-height: 40%;
   }
 }

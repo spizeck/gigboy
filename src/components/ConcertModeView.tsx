@@ -1859,7 +1859,7 @@ export default function ConcertModeView({
     if (touches.size === 1) {
       multiTouchRef.current = { start: e.timeStamp, maxTouches: 1, moved: false };
       const busy = !isMultiSong || chartLaneRef.current?.getAnimations().length;
-      songSwipeRef.current = busy || (e.target as Element).closest('.concert-settings, .concert-autoscroll, input')
+      songSwipeRef.current = busy || (e.target as Element).closest('.concert-settings, .concert-autoscroll, .concert-keyboard-panel, input')
         ? null
         : { pointerId: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, axis: null, titleDir: 0, previewDir: 0 };
       return;
@@ -1898,7 +1898,7 @@ export default function ConcertModeView({
   const onSurfaceContextMenu = useCallback((e: React.MouseEvent) => {
     if (lastPointerTypeRef.current === 'touch') return;
     const target = e.target as Element;
-    if (target.closest('input, textarea, select, a')) return;
+    if (target.closest('input, textarea, select, a, .concert-keyboard-panel')) return;
     e.preventDefault();
     setActiveChord(null);
     setQuickMenu(true);
@@ -2057,7 +2057,7 @@ export default function ConcertModeView({
 
   const handleSurfaceTap = useCallback((e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
-    if (target.closest('button, a, input, label, select, [role="button"], .concert-scroll-save-bar')) return;
+    if (target.closest('button, a, input, label, select, [role="button"], .concert-scroll-save-bar, .concert-keyboard-panel')) return;
     // A drag, a swipe or a multi-finger gesture is not a tap.
     const press = pressRef.current;
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) return;
@@ -2556,8 +2556,6 @@ export default function ConcertModeView({
               </div>
             );
           })}
-          </div>
-
           {songInstrumentView === 'piano' && keyboardPanelOpen && (
             <div className={`concert-keyboard-panel${showNavButtons ? ' concert-keyboard-panel--above-nav' : ''}`}>
               <KeyboardChordPanel
@@ -2574,6 +2572,7 @@ export default function ConcertModeView({
               />
             </div>
           )}
+          </div>
 
           {showScrollSaveBar && (
             <div className="concert-scroll-save-bar" role="region" aria-label={t('concert.unsavedSpeed')} ref={scrollSaveBarRef}>
