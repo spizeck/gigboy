@@ -103,6 +103,12 @@ describe('chord learning filters', () => {
     expect(matchesSongFilters(easy, { ...EMPTY_SONG_FILTERS, chordCounts: ['fourToFive'] })).toBe(false);
   });
 
+  it('keeps exact written-chord filtering independent from learning identities', () => {
+    expect(matchesSongFilters(enharmonic, { ...EMPTY_SONG_FILTERS, chords: ['C#m', 'Dbm'] })).toBe(true);
+    expect(matchesSongFilters(enharmonic, { ...EMPTY_SONG_FILTERS, chords: ['C#m', 'C'] })).toBe(false);
+    expect(songChordIdentities(enharmonic)).toHaveLength(1);
+  });
+
   it('parses beginner chord input and legacy stored filters defensively', () => {
     expect(parseKnownChordInput(' c g, am; c/g chorus ')).toEqual(['C', 'G', 'Am', 'C/G']);
     expect(parseStoredFilters('{"keys":["C"]}').knownChords).toEqual([]);

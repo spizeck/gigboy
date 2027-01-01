@@ -77,9 +77,32 @@ describe('parsePianoChord', () => {
     expect(parsePianoChord(chord)).toBeNull();
   });
 
-  it('supports exact unparenthesized alterations rather than guessing', () => {
-    expect(rightHandNames('C7b9')).toEqual(['C', 'E', 'G', 'Bb', 'Db']);
-    expect(rightHandNames('C7#9')).toEqual(['C', 'E', 'G', 'Bb', 'D#']);
+  it('keeps added and extended chords within a playable four-note hand shape', () => {
+    expect(rightHandNames('Cadd9')).toEqual(['C', 'D', 'E', 'G']);
+    expect(rightHandNames('C9')).toEqual(['C', 'D', 'E', 'Bb']);
+    expect(rightHandNames('C7#11')).toEqual(['C', 'E', 'F#', 'Bb']);
+    expect(rightHandNames('C7b13')).toEqual(['C', 'E', 'Ab', 'Bb']);
+  });
+
+  it.each([
+    'C11',
+    'C13',
+    'Cmaj11',
+    'C7b9',
+    'C7#9',
+  ])('fails closed for advanced or impractical chord %s', (chord) => {
+    expect(isSupportedPianoChord(chord)).toBe(false);
+    expect(parsePianoChord(chord)).toBeNull();
+  });
+
+  it('never presents more than four right-hand notes or a stretch beyond a major seventh', () => {
+    for (const chord of ['C', 'Cm7', 'Cmaj7', 'Cadd9', 'C9', 'C7#11', 'C7b13', 'F#maj7', 'Bb7']) {
+      const parsed = parsePianoChord(chord);
+      expect(parsed, chord).not.toBeNull();
+      const midi = parsed!.rightHandNotes.map((note) => note.midi);
+      expect(midi.length, chord).toBeLessThanOrEqual(4);
+      expect(Math.max(...midi) - Math.min(...midi), chord).toBeLessThanOrEqual(11);
+    }
   });
 });
 

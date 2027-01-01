@@ -116,18 +116,35 @@ function supportedQuality(quality: string): boolean {
 /** True when the piano engine understands every part of the chord name it will render. */
 export function isSupportedPianoChord(chord: string): boolean {
   const parts = splitChordName(chord);
-  return Boolean(parts && supportedQuality(parts.quality) && parseChordModel(normalizeChordSymbols(chord.trim())));
+  if (!parts || !supportedQuality(parts.quality)) return false;
+  const model = parseChordModel(normalizeChordSymbols(chord.trim()));
+  return Boolean(model && playableRightHandIntervals(pianoRightHandIntervals(model)));
 }
 
 /**
- * The chord tones shown in the right hand: triad and seventh/sixth in the first octave, with
- * extensions below the fifth raised an octave (Cadd9 becomes C E G + D above).
+ * Root-position pitch classes shown in the right hand. Extensions are kept in the first
+ * octave when possible: beginners can play Cadd9 as C D E G rather than reaching C E G + D.
  */
 export function pianoRightHandIntervals(model: ChordModel): number[] {
-  const triad = new Set(model.triadIntervals);
-  return model.fullIntervals
-    .map((n) => (!triad.has(n) && n < 7 ? n + 12 : n))
+  return Array.from(new Set(model.fullIntervals.map((n) => ((n % 12) + 12) % 12)))
     .sort((a, b) => a - b);
+}
+
+const MAX_RIGHT_HAND_NOTES = 4;
+
+/**
+ * Omit the expendable perfect fifth when an extended chord needs it, but fail closed rather
+ * than presenting a five/six-finger shape as a beginner voicing.
+ */
+function playableRightHandIntervals(intervals: number[]): number[] | null {
+  if (intervals.length === 0) return null;
+  const simplified = intervals.length > MAX_RIGHT_HAND_NOTES && intervals.includes(7)
+    ? intervals.filter((interval) => interval !== 7)
+    : intervals;
+  if (simplified.length > MAX_RIGHT_HAND_NOTES) return null;
+  // Chromatic crunches such as C–Db–E are not practical one-hand beginner shapes.
+  if (simplified.some((interval, index) => index > 0 && interval - simplified[index - 1] === 1)) return null;
+  return simplified;
 }
 
 function degreeOffset(interval: number, quality: string): number {
@@ -199,8 +216,8 @@ export function parsePianoChord(chord: string): PianoChord | null {
   const bassPc = NOTE_PITCH_CLASSES[bassName];
   if (bassPc === undefined) return null;
 
-  const intervals = pianoRightHandIntervals(model);
-  if (intervals.length === 0) return null;
+  const intervals = playableRightHandIntervals(pianoRightHandIntervals(model));
+  if (!intervals) return null;
 
   // Keep root positions clustered around middle C instead of letting F#–B drift high.
   const rightBase = 60 + model.rootPc - (model.rootPc >= 6 ? 12 : 0);

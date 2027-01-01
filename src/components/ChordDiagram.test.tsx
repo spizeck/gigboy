@@ -46,7 +46,7 @@ describe('ChordDiagram piano keyboard', () => {
 
   it('fails closed for parenthesized alterations instead of drawing guessed notes', () => {
     renderPiano('C7(b9)');
-    expect(screen.getByText('No piano diagram for C7(b9)')).toBeTruthy();
+    expect(screen.getByText('C7(b9) is an advanced chord, so no simple beginner diagram is shown.')).toBeTruthy();
     expect(activeKeys()).toHaveLength(0);
   });
 });
