@@ -463,7 +463,7 @@ export default function BandDetailPage() {
       if (matchingSetlist) {
         // The song sequence is the setlist identity here; notes are content. Refresh changed
         // notes instead of adding a same-named copy or silently keeping stale transpose cues.
-        const existingNotes = matchingSetlist.songNotes ?? {};
+        const existingNotes = { ...(matchingSetlist.songNotes ?? {}) };
         const noteSongIds = new Set([...Object.keys(existingNotes), ...Object.keys(songNotes)]);
         let notesChanged = false;
         let noteUpdateError: string | null = null;
@@ -473,7 +473,12 @@ export default function BandDetailPage() {
           notesChanged = true;
           noteUpdateError = await updateSongNoteInBandSetlist(band.id, matchingSetlist.id, songId, nextNote);
           if (noteUpdateError) break;
+          if (nextNote) existingNotes[songId] = nextNote;
+          else delete existingNotes[songId];
         }
+        // Later backups in the same batch must compare against notes already written by
+        // earlier backups, not the snapshot from when this setlist was first seen.
+        matchingSetlist.songNotes = existingNotes;
         if (noteUpdateError) failures.push({ name: setlist.name, message: noteUpdateError });
         else if (notesChanged) setlistsUpdated += 1;
         continue;
