@@ -15,9 +15,12 @@ import TrashView, { type TrashListItem } from '../components/TrashView';
 import { isSameSong } from '../lib/sameSong';
 import PressKitView from '../components/PressKitView';
 import { dataClient } from '../lib/dataClient';
-import type { Song } from '../types';
+import { attachmentHasFileContents } from '../lib/songAttachments';
+import type { Setlist, Song } from '../types';
 import { showConfirmToast } from '../utils/toastDialogs';
 import { expandSongImportSelection, SONG_IMPORT_ACCEPT } from '../utils/songImport';
+import SongImportModal, { type SongImportReview, type SongImportSummary } from '../components/SongImportModal';
+import { planSongImports, type SongImportAction } from '../lib/songImportPlan';
 import { parseImportedSongListFile, SONGLIST_JSON_IMPORT_ACCEPT } from '../utils/songListImport';
 import { parseImportedSetlistFile, SETLIST_JSON_IMPORT_ACCEPT } from '../utils/setlistImport';
 import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn';
@@ -45,6 +48,7 @@ export default function BandDetailPage() {
     refreshBandInputLists,
     addSongToBandLibrary,
     copySongToBandLibrary,
+    updateBandSong,
     removeSongFromBandLibrary,
     renameBandSongList,
     deleteBandSongList,
@@ -129,8 +133,10 @@ export default function BandDetailPage() {
   const activeBandPressKit = bandSection === 'press-kit'
     ? bandPressKits.find((entry) => entry.id === bandResourceId) ?? null
     : null;
-  const importInputRef = useRef<HTMLInputElement>(null);
   const [isImportingSongs, setIsImportingSongs] = useState(false);
+  const [songImportStage, setSongImportStage] = useState<'start' | 'review' | 'summary' | null>(null);
+  const [songImportReview, setSongImportReview] = useState<SongImportReview | null>(null);
+  const [songImportSummary, setSongImportSummary] = useState<SongImportSummary | null>(null);
   const songListImportInputRef = useRef<HTMLInputElement>(null);
   const [isImportingSongList, setIsImportingSongList] = useState(false);
   const setlistImportInputRef = useRef<HTMLInputElement>(null);
@@ -251,7 +257,14 @@ export default function BandDetailPage() {
     toast.success(t('songView.movedToTrash'));
   };
 
-  const handleImportSongs = async (files: FileList | null) => {
+  const closeSongImport = () => {
+    if (isImportingSongs) return;
+    setSongImportStage(null);
+    setSongImportReview(null);
+    setSongImportSummary(null);
+  };
+
+  const handleImportSongs = async (files: File[] | FileList | null) => {
     if (!files || files.length === 0) return;
     if (!canEditBand) {
       toast.error(t('bandErrors.noPermissionLibrary'));
@@ -259,104 +272,242 @@ export default function BandDetailPage() {
     }
 
     setIsImportingSongs(true);
+    setSongImportStage('start');
+    setSongImportReview(null);
+    setSongImportSummary(null);
+    try {
+      // Loose song files, .zip archives and SongbookPro backups all flatten to a list of
+      // parsed drafts; per-entry parse failures are collected, not fatal.
+      const { items, setlists, errors } = await expandSongImportSelection(files);
+      setSongImportReview({
+        bandId: band.id,
+        items: planSongImports(items, bandSongs),
+        setlistCount: setlists.length,
+        setlists,
+        errors,
+      });
+      setSongImportSummary(null);
+      setSongImportStage('review');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('importErrors.failedToParse'), { duration: 8000 });
+    } finally {
+      setIsImportingSongs(false);
+    }
+  };
 
-    // Loose song files, .zip archives and SongbookPro backups all flatten to a list of
-    // parsed drafts; per-entry parse failures are collected, not fatal.
-    const { items, setlists, errors: parseErrors } = await expandSongImportSelection(files);
-    const failedFiles: string[] = parseErrors.map((entry) => entry.name);
+  const runSongImport = async (actions: Record<string, SongImportAction>) => {
+    if (!songImportReview) return;
+    if (songImportReview.bandId !== band.id) {
+      toast.error(t('songImport.reviewWrongBand'));
+      closeSongImport();
+      return;
+    }
+
+    setIsImportingSongs(true);
     const songIdByRef = new Map<string, string>();
-    let failedAttachments = 0;
+    const successfulSongIdByKey = new Map<string, string>();
+    const replacementTargetIds = new Set<string>();
+    const failures = [...songImportReview.errors];
+    let attachmentsFailed = 0;
+    let nextImportSortOrder = bandSongs.reduce((max, song) => Math.max(max, song.sortOrder ?? -1), -1) + 1;
 
-    const results = await Promise.allSettled(
-      items.map(async ({ draft, attachments, ref }) => {
-        const now = new Date().toISOString();
-        const song: Song = {
-          id: generateId(),
-          title: draft.title,
-          artist: draft.artist,
-          composer: draft.composer,
-          lyricist: draft.lyricist,
-          language: draft.language ?? 'en',
-          secondaryLanguages: draft.secondaryLanguages,
-          tags: draft.tags,
-          key: draft.key,
-          capo: draft.capo,
-          tempo: draft.tempo,
-          timeSignature: draft.timeSignature,
-          durationSeconds: draft.durationSeconds,
-          preferredTranspose: draft.preferredTranspose,
-          playbackUrl: draft.playbackUrl,
-          chordpro: draft.chordpro,
-          createdAt: now,
-          updatedAt: now,
-        };
-
-        const linkError = await addSongToBandLibrary(band.id, song);
-        if (linkError) {
-          throw new Error(linkError);
+    const operations = songImportReview.items.map(async (planned) => {
+      const action = actions[planned.key] ?? planned.action;
+      if (action === 'skip') {
+        // A skipped library duplicate can still satisfy a setlist reference from the same backup.
+        if (planned.existing) {
+          successfulSongIdByKey.set(planned.key, planned.existing.id);
+          if (planned.ref) songIdByRef.set(planned.ref, planned.existing.id);
         }
-        if (ref) songIdByRef.set(ref, song.id);
+        return 'skip' as const;
+      }
 
-        for (const attachment of attachments ?? []) {
-          try {
-            await dataClient.bandAttachments.upload(band.id, song.id, attachment);
-          } catch {
-            failedAttachments += 1;
+      const now = new Date().toISOString();
+      const replacing = action === 'replace' && planned.existing;
+      const existing = replacing ? planned.existing! : undefined;
+      if (existing) {
+        if (replacementTargetIds.has(existing.id)) {
+          throw new Error(t('importErrors.anotherReplacementTargetsSong'));
+        }
+        replacementTargetIds.add(existing.id);
+      }
+      const song: Song = {
+        id: existing?.id ?? generateId(),
+        title: planned.draft.title,
+        // ChordPro files often omit fields GigBoy users added by hand. On replace, an absent
+        // import field means unknown, not an instruction to erase the existing metadata.
+        artist: planned.draft.artist ?? existing?.artist,
+        composer: planned.draft.composer ?? existing?.composer,
+        lyricist: planned.draft.lyricist ?? existing?.lyricist,
+        language: planned.draft.language ?? existing?.language ?? 'en',
+        secondaryLanguages: planned.draft.secondaryLanguages ?? existing?.secondaryLanguages,
+        tags: planned.draft.tags ?? existing?.tags,
+        key: planned.draft.key ?? existing?.key,
+        capo: planned.draft.capo ?? existing?.capo,
+        tempo: planned.draft.tempo ?? existing?.tempo,
+        timeSignature: planned.draft.timeSignature ?? existing?.timeSignature,
+        durationSeconds: planned.draft.durationSeconds ?? existing?.durationSeconds,
+        preferredTranspose: planned.draft.preferredTranspose ?? existing?.preferredTranspose,
+        playbackUrl: planned.draft.playbackUrl ?? existing?.playbackUrl,
+        // PDF-only backup entries have no chart; that means no replacement chart was supplied,
+        // not that the existing chart should be erased before/independently of the PDF upload.
+        chordpro: planned.draft.chordpro || existing?.chordpro || '',
+        date: existing?.date,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+        sortOrder: existing?.sortOrder ?? nextImportSortOrder++,
+        scrollSeconds: existing?.scrollSeconds,
+      };
+
+      const error = replacing
+        ? await updateBandSong(band.id, song, planned.existing)
+        : await addSongToBandLibrary(band.id, song, { preserveSortOrder: true });
+      if (error) throw new Error(error);
+
+      successfulSongIdByKey.set(planned.key, song.id);
+      if (planned.ref) songIdByRef.set(planned.ref, song.id);
+      const importedAttachments = planned.attachments ?? [];
+      let existingAttachments: Awaited<ReturnType<typeof dataClient.bandAttachments.list>> = [];
+      if (replacing && importedAttachments.length > 0) {
+        try {
+          existingAttachments = await dataClient.bandAttachments.list(band.id, song.id);
+        } catch {
+          attachmentsFailed += 1;
+        }
+      }
+      for (const attachment of importedAttachments) {
+        // Filename alone cannot prove that an existing PDF came from this backup rather than
+        // a manual upload, so replacement never removes attachments. Compare bytes before
+        // skipping a reimport copy: same-size revisions must still upload.
+        let unchangedCopyExists = false;
+        if (replacing) {
+          for (const candidate of existingAttachments.filter((entry) => entry.name === attachment.name)) {
+            if (await attachmentHasFileContents(candidate, attachment)) {
+              unchangedCopyExists = true;
+              break;
+            }
           }
         }
-      })
-    );
+        if (unchangedCopyExists) continue;
+        try {
+          await dataClient.bandAttachments.upload(band.id, song.id, attachment);
+        } catch {
+          attachmentsFailed += 1;
+        }
+      }
+      return replacing ? 'replace' as const : 'add' as const;
+    });
 
-    let importedSetlists = 0;
-    for (const setlist of setlists) {
+    const results = await Promise.allSettled(operations);
+    let added = 0;
+    let replaced = 0;
+    let skipped = 0;
+    results.forEach((result, index) => {
+      const item = songImportReview.items[index];
+      if (result.status === 'rejected') {
+        failures.push({ name: item.name, message: result.reason instanceof Error ? result.reason.message : t('importErrors.failedToParse') });
+        return;
+      }
+      if (result.value === 'add') added += 1;
+      else if (result.value === 'replace') replaced += 1;
+      else skipped += 1;
+    });
+
+    // A skipped in-batch duplicate should resolve through the first copy of that same song.
+    songImportReview.items.forEach((planned) => {
+      if (!planned.ref || songIdByRef.has(planned.ref) || !planned.duplicateOfImportKey) return;
+      const canonicalSongId = successfulSongIdByKey.get(planned.duplicateOfImportKey);
+      if (canonicalSongId) songIdByRef.set(planned.ref, canonicalSongId);
+    });
+
+    // SongbookPro backups can carry setlists. Import them after the song pass so refs point
+    // at either the new song or the existing library song the duplicate review resolved to.
+    // Include setlists created earlier in this same batch: context state does not refresh
+    // synchronously, and two selected backups can contain the same setlist.
+    const comparableSetlists: Array<Pick<Setlist, 'id' | 'name' | 'songIds' | 'songNotes'>> = bandSetlists.map((setlist) => ({
+      id: setlist.id,
+      name: setlist.name,
+      songIds: setlist.songIds,
+      songNotes: setlist.songNotes,
+    }));
+    let setlistsImported = 0;
+    let setlistsUpdated = 0;
+    for (const setlist of songImportReview.setlists) {
       const songIds: string[] = [];
       const songNotes: Record<string, string> = {};
+      const missingRefs = new Set<string>();
       for (const entry of setlist.songs) {
         const songId = songIdByRef.get(entry.ref);
-        if (!songId || songIds.includes(songId)) continue;
+        if (!songId) {
+          missingRefs.add(entry.ref);
+          continue;
+        }
+        if (songIds.includes(songId)) {
+          // Duplicate backup rows collapse to one library song. Keep a later note when the
+          // first occurrence had none; the model can store only one note per song id.
+          if (entry.note && !songNotes[songId]) songNotes[songId] = entry.note;
+          continue;
+        }
         songIds.push(songId);
         if (entry.note) songNotes[songId] = entry.note;
       }
-      const { error } = await addBandSetlist(band.id, setlist.name, { songIds, songNotes });
-      if (error) {
-        failedFiles.push(t('bandDetail.failedSetlistItem', { name: setlist.name }));
-      } else {
-        importedSetlists += 1;
+      if (missingRefs.size > 0) {
+        failures.push({ name: setlist.name, message: t('songImport.setlistMissingSongs', { count: missingRefs.size }) });
+      }
+      const normalizedName = setlist.name.trim().toLowerCase();
+      const matchingSetlist = comparableSetlists.find((existingSetlist) =>
+        existingSetlist.name.trim().toLowerCase() === normalizedName
+        && existingSetlist.songIds.length === songIds.length
+        && existingSetlist.songIds.every((songId, index) => songId === songIds[index])
+      );
+      if (matchingSetlist) {
+        // The song sequence is the setlist identity here; notes are content. Refresh changed
+        // notes instead of adding a same-named copy or silently keeping stale transpose cues.
+        const existingNotes = { ...(matchingSetlist.songNotes ?? {}) };
+        const noteSongIds = new Set([...Object.keys(existingNotes), ...Object.keys(songNotes)]);
+        let notesChanged = false;
+        let noteUpdateError: string | null = null;
+        for (const songId of noteSongIds) {
+          const nextNote = songNotes[songId] ?? '';
+          if ((existingNotes[songId] ?? '') === nextNote) continue;
+          notesChanged = true;
+          noteUpdateError = await updateSongNoteInBandSetlist(band.id, matchingSetlist.id, songId, nextNote);
+          if (noteUpdateError) break;
+          if (nextNote) existingNotes[songId] = nextNote;
+          else delete existingNotes[songId];
+        }
+        // Later backups in the same batch must compare against notes already written by
+        // earlier backups, not the snapshot from when this setlist was first seen.
+        matchingSetlist.songNotes = existingNotes;
+        if (noteUpdateError) failures.push({ name: setlist.name, message: noteUpdateError });
+        else if (notesChanged) setlistsUpdated += 1;
+        continue;
+      }
+
+      try {
+        const { setlistId, error } = await addBandSetlist(band.id, setlist.name, { songIds, songNotes });
+        if (error) {
+          failures.push({ name: setlist.name, message: error });
+        } else {
+          setlistsImported += 1;
+          if (setlistId) comparableSetlists.push({ id: setlistId, name: setlist.name, songIds, songNotes });
+        }
+      } catch (error) {
+        failures.push({ name: setlist.name, message: error instanceof Error ? error.message : t('importErrors.failedToParse') });
       }
     }
 
-    let importedCount = 0;
-    results.forEach((result, index) => {
-      if (result.status === 'fulfilled') {
-        importedCount += 1;
-      } else {
-        failedFiles.push(items[index].name);
-      }
+    setSongImportSummary({
+      added,
+      replaced,
+      skipped,
+      setlistsImported,
+      setlistsUpdated,
+      attachmentsFailed,
+      failures,
     });
-
-    const setlistSuffix = importedSetlists > 0
-      ? t('bandDetail.importSetlistSuffix', { count: importedSetlists })
-      : '';
-    if (importedCount > 0 && failedFiles.length === 0) {
-      toast.success(t('bandDetail.importedTo', { count: importedCount, suffix: setlistSuffix, band: band.name }));
-    } else if (importedCount > 0) {
-      toast.success(t('bandDetail.importedWithFailures', { count: importedCount, suffix: setlistSuffix, failed: failedFiles.length }));
-    } else {
-      toast.error(t('bandDetail.noneImported'));
-    }
-
-    if (failedFiles.length > 0) {
-      const examples = failedFiles.slice(0, 2).join(', ');
-      toast.error(t('bandDetail.failedExamples', { examples: `${examples}${failedFiles.length > 2 ? '…' : ''}` }));
-    }
-    if (failedAttachments > 0) {
-      toast.error(t('bandDetail.attachmentsFailed', { count: failedAttachments }));
-    }
-
+    setSongImportStage('summary');
     setIsImportingSongs(false);
-    if (importInputRef.current) {
-      importInputRef.current.value = '';
-    }
   };
 
   const handleImportSongListMerge = async (files: FileList | null) => {
@@ -758,16 +909,6 @@ export default function BandDetailPage() {
 
   return (
     <section className="bands-page bands-page--library">
-      <input
-        ref={importInputRef}
-        type="file"
-        accept={SONG_IMPORT_ACCEPT}
-        multiple
-        onChange={(event) => {
-          void handleImportSongs(event.target.files);
-        }}
-        style={{ display: 'none' }}
-      />
       <SongList
         songs={bandSongs}
         listName={band.name}
@@ -792,7 +933,7 @@ export default function BandDetailPage() {
               <button
                 type="button"
                 className="btn btn--secondary"
-                onClick={() => importInputRef.current?.click()}
+                onClick={() => setSongImportStage('start')}
                 title={isImportingSongs ? t('bandDetail.importingSongs') : t('bandDetail.importSongsTitle')}
                 aria-label={isImportingSongs ? t('bandDetail.importingSongs') : t('bandDetail.importSongsAria')}
                 disabled={isImportingSongs}
@@ -869,6 +1010,19 @@ export default function BandDetailPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {songImportStage && (
+        <SongImportModal
+          stage={songImportStage}
+          accept={SONG_IMPORT_ACCEPT}
+          review={songImportReview}
+          summary={songImportSummary}
+          busy={isImportingSongs}
+          onFilesSelected={(files) => void handleImportSongs(files)}
+          onImport={(actions) => void runSongImport(actions)}
+          onClose={closeSongImport}
+        />
       )}
     </section>
   );

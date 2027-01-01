@@ -128,7 +128,8 @@ interface BandsContextValue {
   /** Applies a local change to a band's cached gigs (after the gigs page saves or deletes one). */
   updateBandGigsCache: (bandId: string, update: (gigs: Gig[]) => Gig[]) => void;
   refreshBandTrash: (bandId: string) => Promise<void>;
-  addSongToBandLibrary: (bandId: string, song: Song) => Promise<string | null>;
+  /** Appends a song unless a batched caller preassigned unique positions with preserveSortOrder. */
+  addSongToBandLibrary: (bandId: string, song: Song, options?: { preserveSortOrder?: boolean }) => Promise<string | null>;
   /** Copies a song from another band. The copy is a song of its own, with a new id. */
   copySongToBandLibrary: (bandId: string, song: Song) => Promise<{ songId: string | null; error: string | null }>;
   /**
@@ -796,7 +797,7 @@ export function BandsProvider({ children }: { children: ReactNode }) {
     return removeMember(bandId, userId);
   }, [removeMember, userId]);
 
-  const addSongToBandLibrary = useCallback(async (bandId: string, song: Song) => {
+  const addSongToBandLibrary = useCallback(async (bandId: string, song: Song, options?: { preserveSortOrder?: boolean }) => {
     if (!userId) {
       return i18n.t('bandErrors.bandLibrariesRequireASignedIn');
     }
@@ -821,7 +822,7 @@ export function BandsProvider({ children }: { children: ReactNode }) {
     const nextSong: Song = {
       ...song,
       id: songId,
-      sortOrder: nextSortOrder,
+      sortOrder: options?.preserveSortOrder && typeof song.sortOrder === 'number' ? song.sortOrder : nextSortOrder,
       updatedAt: new Date().toISOString(),
     };
 

@@ -380,8 +380,15 @@
     "has": "Har",
     "resultCount_one": "{{count}} av {{total}} sanger",
     "resultCount_other": "{{count}} av {{total}} sanger",
-    "hiddenNote": " · sanger uten toneart/BPM/lengde er skjult",
-    "clearAll": "Fjern alle"
+    "hiddenNote": " · sanger uten toneart/akkorder/BPM/lengde skjules",
+    "clearAll": "Fjern alle",
+    "chordCount": "Unike akkorder",
+    "usesChords": "Bruker akkorder",
+    "chordCounts": {
+      "oneToThree": "1–3 chords",
+      "fourToFive": "4–5 chords",
+      "sixPlus": "6+ chords"
+    }
   },
   "songMeta": {
     "key": "Toneart: {{key}}",
@@ -1636,7 +1643,12 @@
     "notRiderExport": "Denne filen er ikke en eksport av teknisk rider fra Gigboy.",
     "notSonglistExport": "Denne filen er ikke en sangliste-eksport fra Gigboy.",
     "notPressKitExport": "Denne filen er ikke en pressekit-eksport fra Gigboy.",
-    "notSetlistExport": "Denne filen er ikke en settliste-eksport fra Gigboy."
+    "notSetlistExport": "Denne filen er ikke en settliste-eksport fra Gigboy.",
+    "fileTooLarge": "Denne filen er større enn {{limit}}.",
+    "archiveTooLarge": "Denne arkivfilen er større enn {{limit}}.",
+    "archiveHasTooManyFiles": "Dette arkivet har mer enn {{count}} sangfiler.",
+    "archiveContentsTooLarge": "Sangfilene i dette arkivet er større enn {{limit}}.",
+    "anotherReplacementTargetsSong": "En annen valgt fil erstatter allerede denne sangen."
   },
   "bandErrors": {
     "notSignedIn": "Ikke logget inn.",
@@ -1912,5 +1924,82 @@
     "gig": "Konsert",
     "rider": "Teknisk rider",
     "pressKit": "Pressekit"
+  },
+  "songImport": {
+    "title": "Importer sanger",
+    "startIntro": "Velg ChordPro-sangfiler eller et ZIP-arkiv. Se gjennom sangene før noe legges til i dette bandet.",
+    "supportedFiles": "Støtter filene .cho, .chopro, .pro, .chordpro, .txt, .md, .crd, .lyrics, .onsong og .zip.",
+    "chooseFiles": "Velg filer",
+    "chooseFilesAria": "Velg sangfiler eller ZIP-arkiver",
+    "chooseDifferentFiles": "Velg andre filer",
+    "reviewSummary_one": "Se gjennom {{count}} sang · {{duplicates}} mulige duplikater · {{setlists}} setlister",
+    "reviewSummary_other": "Se gjennom {{count}} sanger · {{duplicates}} mulige duplikater · {{setlists}} setlister",
+    "unreadableFiles_one": "{{count}} fil kunne ikke leses",
+    "unreadableFiles_other": "{{count}} filer kunne ikke leses",
+    "moreFailures_one": "…og {{count}} til",
+    "moreFailures_other": "…og {{count}} til",
+    "matchesExisting": "Samsvarer med en sang som allerede finnes i dette bandet",
+    "matchesImport": "Samsvarer med tidligere importelement {{name}}",
+    "keyValue": "Toneart {{key}}",
+    "actionFor": "Import handling for {{title}}",
+    "noSongsFound": "Ingen lesbare sanger ble funnet i de valgte filene.",
+    "importing": "Importerer…",
+    "importSelected_one": "Importer {{count}} sang",
+    "importSelected_other": "Importer {{count}} sanger",
+    "actions": {
+      "add": "Legg til",
+      "replace": "Erstatt eksisterende",
+      "skip": "Hopp over",
+      "addCopy": "Legg til kopi"
+    },
+    "summary": {
+      "added_one": "{{count}} sang lagt til",
+      "added_other": "{{count}} sanger lagt til",
+      "replaced_one": "{{count}} eksisterende sang erstattet",
+      "replaced_other": "{{count}} eksisterende sanger erstattet",
+      "skipped_one": "{{count}} sang hoppet over",
+      "skipped_other": "{{count}} sanger hoppet over",
+      "setlists_one": "{{count}} setliste importert",
+      "setlists_other": "{{count}} setlister importert",
+      "attachmentsFailed_one": "{{count}} vedlegg kunne ikke lastes opp",
+      "attachmentsFailed_other": "{{count}} vedlegg kunne ikke lastes opp",
+      "failed_one": "{{count}} feil",
+      "failed_other": "{{count}} feil",
+      "setlistsUpdated_one": "{{count}} settliste oppdatert",
+      "setlistsUpdated_other": "{{count}} settlister oppdatert"
+    },
+    "reviewWrongBand": "Denne gjennomgangen tilhører et annet band. Velg filene på nytt.",
+    "setlistMissingSongs": "{{count}} refererte sanger kunne ikke importeres."
+  },
+  "songResources": {
+    "title": "Gratis sangkilder",
+    "intro": "Last ned enkeltfiler i ChordPro der det tilbys, og velg dem her. For kopier/lim inn-kilder bruker du Ny sang og kontrollerer forhåndsvisningen før lagring.",
+    "rightsNote": "GigBoy lenker til disse samlingene, men kopierer, skraper eller samler dem ikke inn. Kontroller hvert nettsteds vilkår og sangenes opphavsrett før import.",
+    "items": {
+      "ozbcoz": {
+        "name": "OzBcoz ChordPro Library",
+        "description": "Direkte nedlasting av .pro-filer i ChordPro, én sang om gangen. Velg instrument først; ikke noe verifisert ChordPro-samlingsarkiv."
+      },
+      "songbook19": {
+        "name": "Songbook19",
+        "description": "Gratis enkeltfiler i ChordPro samt store Word/PDF-bøker. Ikke noe verifisert ChordPro-samlingsarkiv."
+      },
+      "chordie": {
+        "name": "Chordie",
+        "description": "En søkeindeks. Bruk ChoPro-visningen, kopier teksten, lim den inn i en ny GigBoy-sang og korriger forhåndsvisningen. Ingen legitim massenedlasting."
+      },
+      "dansAwesome": {
+        "name": "Dan's Big Awesome Acoustic Songbook",
+        "description": "Sangene vedlikeholdes i ChordPro, men bare HTML/PDF-sangbøker publiseres. Kopier enkeltarrangementer som utgangspunkt og korriger konverteringen."
+      },
+      "ukes4fun": {
+        "name": "Ukes4Fun",
+        "description": "Ren tekst i .txt/.pro-filer i forfatterens Dropbox. Bruk Dropbox sine egne nedlastingskontroller for mapper; ingen skraping nødvendig."
+      },
+      "zachAttack": {
+        "name": "TheZachAttack01 songbook",
+        "description": "Offentlig GitHub-samling med .pro/.cho-filer. GitHubs Code → Download ZIP fungerer for massenedlasting; ingen lisens eller videredistribusjonsrett er oppgitt."
+      }
+    }
   }
 }

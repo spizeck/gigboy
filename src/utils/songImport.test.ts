@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
-import { expandSongImportSelection, parseImportedSongText } from './songImport';
+import {
+  expandSongImportSelection,
+  MAX_SONG_IMPORT_ARCHIVE_BYTES,
+  MAX_SONG_IMPORT_ARCHIVE_ENTRIES,
+  MAX_SONG_IMPORT_FILE_BYTES,
+  parseImportedSongText,
+} from './songImport';
 
 // jsdom's File doesn't implement text()/arrayBuffer(), so build minimal stand-ins that
 // satisfy the parts of the File interface songImport actually touches.
-function textFile(name: string, content: string, type = 'text/plain'): File {
+function textFile(name: string, content: string, type = 'text/plain', size = content.length): File {
   return {
     name,
     type,
+    size,
     text: () => Promise.resolve(content),
   } as unknown as File;
 }
@@ -32,6 +39,20 @@ describe('parseImportedSongText', () => {
     expect(draft.title).toBe('Test Song');
     expect(draft.artist).toBe('Someone');
     expect(draft.detectedSource).toBe('Frontmatter');
+    expect(draft.language).toBeUndefined();
+    expect(parseImportedSongText('x.chordpro', '---\ntitle: Test\nlanguage: nb\n---\n[C]hi').language).toBe('nb');
+  });
+
+  it('extracts ChordPro metadata while preserving lyrics, chords, sections and directives', () => {
+    const source = '{title: Metadata Song}\n{artist: Example Artist}\n{key: G}\n{start_of_chorus}\n[G]Sing [D]out\n{end_of_chorus}\n{comment: Keep this note}';
+    const draft = parseImportedSongText('metadata.chopro', source);
+
+    expect(draft.title).toBe('Metadata Song');
+    expect(draft.artist).toBe('Example Artist');
+    expect(draft.key).toBe('G');
+    expect(draft.chordpro).toContain('{start_of_chorus}');
+    expect(draft.chordpro).toContain('[G]Sing [D]out');
+    expect(draft.chordpro).toContain('{comment: Keep this note}');
   });
 });
 
@@ -61,6 +82,55 @@ describe('expandSongImportSelection', () => {
     expect(result.items).toHaveLength(2);
     expect(result.items.map((i) => i.draft.title).sort()).toEqual(['Song A', 'Song B']);
     expect(result.items.every((i) => i.name.startsWith('my-backup.zip › '))).toBe(true);
+  });
+
+  it('accepts the less common .chopro extension and rejects oversized text files', async () => {
+    const result = await expandSongImportSelection([
+      textFile('song.chopro', '[G]ok'),
+      textFile('too-large.cho', '[C]x', 'text/plain', MAX_SONG_IMPORT_FILE_BYTES + 1),
+    ]);
+
+    expect(result.items.map((item) => item.name)).toEqual(['song.chopro']);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0].message).toMatch(/larger than 1 MB/i);
+  });
+
+  it('reports malformed archives without failing the whole import', async () => {
+    const badZip = {
+      name: 'broken.zip',
+      type: 'application/zip',
+      arrayBuffer: () => Promise.resolve(new TextEncoder().encode('not a zip').buffer),
+    } as unknown as File;
+    const result = await expandSongImportSelection([badZip, textFile('good.cho', '[G]good')]);
+
+    expect(result.items.map((item) => item.name)).toEqual(['good.cho']);
+    expect(result.errors[0].name).toBe('broken.zip');
+    expect(result.errors[0].message).toMatch(/could not read/i);
+  });
+
+  it('rejects oversized archives before extraction', async () => {
+    const oversized = {
+      name: 'huge.zip',
+      type: 'application/zip',
+      size: MAX_SONG_IMPORT_ARCHIVE_BYTES + 1,
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)),
+    } as unknown as File;
+
+    const result = await expandSongImportSelection([oversized]);
+    expect(result.items).toHaveLength(0);
+    expect(result.errors[0].message).toMatch(/larger than 25 MB/i);
+  });
+
+  it('rejects archives with an unreasonable number of song entries', async () => {
+    const zip = new JSZip();
+    for (let index = 0; index <= MAX_SONG_IMPORT_ARCHIVE_ENTRIES; index += 1) {
+      zip.file(`song-${index}.cho`, '[C]x');
+    }
+    const buffer = await zip.generateAsync({ type: 'arraybuffer' });
+
+    const result = await expandSongImportSelection([zipFile('too-many.zip', buffer)]);
+    expect(result.items).toHaveLength(0);
+    expect(result.errors[0].message).toMatch(/more than 500/i);
   });
 
   it('reports a zip with no recognisable song files', async () => {

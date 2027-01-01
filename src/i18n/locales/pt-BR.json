@@ -382,9 +382,16 @@
     "has": "Contém",
     "resultCount_one": "{{count}} de {{total}} músicas",
     "resultCount_other": "{{count}} de {{total}} músicas",
-    "hiddenNote": " · músicas sem tom/BPM/duração ficam ocultas",
+    "hiddenNote": " · músicas sem tom/acordes/BPM/duração ficam ocultas",
     "clearAll": "Limpar tudo",
-    "resultCount_many": "{{count}} de {{total}} músicas"
+    "resultCount_many": "{{count}} de {{total}} músicas",
+    "chordCount": "Acordes únicos",
+    "usesChords": "Usa acordes",
+    "chordCounts": {
+      "oneToThree": "1–3 chords",
+      "fourToFive": "4–5 chords",
+      "sixPlus": "6+ chords"
+    }
   },
   "songMeta": {
     "key": "Tom: {{key}}",
@@ -1678,7 +1685,12 @@
     "notRiderExport": "Este arquivo não é uma exportação de rider técnico do Gigboy.",
     "notSonglistExport": "Este arquivo não é uma exportação de lista de músicas do Gigboy.",
     "notPressKitExport": "Este arquivo não é uma exportação de kit de imprensa do Gigboy.",
-    "notSetlistExport": "Este arquivo não é uma exportação de setlist do Gigboy."
+    "notSetlistExport": "Este arquivo não é uma exportação de setlist do Gigboy.",
+    "fileTooLarge": "Este arquivo é maior que {{limit}}.",
+    "archiveTooLarge": "Este arquivo compactado é maior que {{limit}}.",
+    "archiveHasTooManyFiles": "Este arquivo compactado tem mais de {{count}} arquivos de música.",
+    "archiveContentsTooLarge": "Os arquivos de música neste arquivo compactado são maiores que {{limit}}.",
+    "anotherReplacementTargetsSong": "Outro arquivo selecionado já está substituindo esta música."
   },
   "bandErrors": {
     "notSignedIn": "Não conectado.",
@@ -1965,5 +1977,92 @@
     "gig": "Show",
     "rider": "Rider técnico",
     "pressKit": "Kit de imprensa"
+  },
+  "songImport": {
+    "title": "Importar músicas",
+    "startIntro": "Escolha arquivos ChordPro ou um arquivo ZIP. Revise as músicas antes que qualquer coisa seja adicionada a esta banda.",
+    "supportedFiles": "Aceita arquivos .cho, .chopro, .pro, .chordpro, .txt, .md, .crd, .lyrics, .onsong e .zip.",
+    "chooseFiles": "Escolher arquivos",
+    "chooseFilesAria": "Escolher arquivos de música ou arquivos ZIP",
+    "chooseDifferentFiles": "Escolher outros arquivos",
+    "reviewSummary_one": "Revisar {{count}} música · {{duplicates}} possíveis duplicatas · {{setlists}} repertórios",
+    "reviewSummary_other": "Revisar {{count}} músicas · {{duplicates}} possíveis duplicatas · {{setlists}} repertórios",
+    "reviewSummary_many": "Revisar {{count}} músicas · {{duplicates}} possíveis duplicatas · {{setlists}} repertórios",
+    "unreadableFiles_one": "Não foi possível ler {{count}} arquivo",
+    "unreadableFiles_other": "Não foi possível ler {{count}} arquivos",
+    "unreadableFiles_many": "Não foi possível ler {{count}} arquivos",
+    "moreFailures_one": "…e mais {{count}}",
+    "moreFailures_other": "…e mais {{count}}",
+    "moreFailures_many": "…e mais {{count}}",
+    "matchesExisting": "Corresponde a uma música que já existe nesta banda",
+    "matchesImport": "Corresponde ao item anterior {{name}}",
+    "keyValue": "Tom {{key}}",
+    "actionFor": "Ação de importação para {{title}}",
+    "noSongsFound": "Nenhuma música legível foi encontrada nos arquivos selecionados.",
+    "importing": "Importando…",
+    "importSelected_one": "Importar {{count}} música",
+    "importSelected_other": "Importar {{count}} músicas",
+    "importSelected_many": "Importar {{count}} músicas",
+    "actions": {
+      "add": "Adicionar",
+      "replace": "Substituir existente",
+      "skip": "Pular",
+      "addCopy": "Adicionar cópia"
+    },
+    "summary": {
+      "added_one": "{{count}} música adicionada",
+      "added_other": "{{count}} músicas adicionadas",
+      "added_many": "{{count}} músicas adicionadas",
+      "replaced_one": "{{count}} música existente substituída",
+      "replaced_other": "{{count}} músicas existentes substituídas",
+      "replaced_many": "{{count}} músicas existentes substituídas",
+      "skipped_one": "{{count}} música pulada",
+      "skipped_other": "{{count}} músicas puladas",
+      "skipped_many": "{{count}} músicas puladas",
+      "setlists_one": "{{count}} repertório importado",
+      "setlists_other": "{{count}} repertórios importados",
+      "setlists_many": "{{count}} repertórios importados",
+      "attachmentsFailed_one": "Não foi possível enviar {{count}} anexo",
+      "attachmentsFailed_other": "Não foi possível enviar {{count}} anexos",
+      "attachmentsFailed_many": "Não foi possível enviar {{count}} anexos",
+      "failed_one": "{{count}} falha",
+      "failed_other": "{{count}} falhas",
+      "failed_many": "{{count}} falhas",
+      "setlistsUpdated_one": "{{count}} setlist atualizada",
+      "setlistsUpdated_other": "{{count}} setlists atualizadas"
+    },
+    "reviewWrongBand": "Esta revisão pertence a outra banda. Escolha os arquivos novamente.",
+    "setlistMissingSongs": "{{count}} músicas referenciadas não puderam ser importadas."
+  },
+  "songResources": {
+    "title": "Recursos gratuitos de músicas",
+    "intro": "Baixe arquivos ChordPro individuais onde oferecidos e escolha-os aqui. Para fontes de copiar/colar, use Nova música e confira a pré-visualização antes de salvar.",
+    "rightsNote": "O GigBoy apenas aponta para estas coleções; não copia, extrai nem inclui o conteúdo. Verifique os termos de cada site e os direitos autorais das músicas antes de importar.",
+    "items": {
+      "ozbcoz": {
+        "name": "OzBcoz ChordPro Library",
+        "description": "Downloads diretos .pro em ChordPro, uma música por vez. Escolha o instrumento primeiro; nenhum arquivo ChordPro em massa verificado."
+      },
+      "songbook19": {
+        "name": "Songbook19",
+        "description": "Arquivos ChordPro individuais gratuitos, além de grandes livros Word/PDF. Nenhum arquivo ChordPro em massa verificado."
+      },
+      "chordie": {
+        "name": "Chordie",
+        "description": "Um índice de pesquisa. Use a visualização ChoPro, copie o texto, cole em uma nova música do GigBoy e corrija a pré-visualização. Não há download em massa legítimo."
+      },
+      "dansAwesome": {
+        "name": "Dan's Big Awesome Acoustic Songbook",
+        "description": "As músicas são mantidas em ChordPro, mas apenas songbooks HTML/PDF são publicados. Copie músicas individuais como ponto de partida e corrija a conversão."
+      },
+      "ukes4fun": {
+        "name": "Ukes4Fun",
+        "description": "Arquivos de texto .txt/.pro no Dropbox do autor. Use os controles de download do Dropbox para pastas; não é preciso extrator."
+      },
+      "zachAttack": {
+        "name": "TheZachAttack01 songbook",
+        "description": "Coleção pública no GitHub com arquivos .pro/.cho. Code → Download ZIP do GitHub funciona como mecanismo em massa; nenhuma licença ou direito de redistribuição é informado."
+      }
+    }
   }
 }

@@ -558,8 +558,15 @@
     "has": "Has",
     "resultCount_one": "{{count}} of {{total}} songs",
     "resultCount_other": "{{count}} of {{total}} songs",
-    "hiddenNote": " · songs without key/BPM/length are hidden",
-    "clearAll": "Clear all"
+    "hiddenNote": " · songs without key/chords/BPM/length are hidden",
+    "clearAll": "Clear all",
+    "chordCount": "Unique chords",
+    "usesChords": "Uses chords",
+    "chordCounts": {
+      "oneToThree": "1–3 chords",
+      "fourToFive": "4–5 chords",
+      "sixPlus": "6+ chords"
+    }
   },
   "songMeta": {
     "key": "Key: {{key}}",
@@ -1814,7 +1821,12 @@
     "notRiderExport": "This file is not a gigboy technical rider export.",
     "notSonglistExport": "This file is not a gigboy songlist export.",
     "notPressKitExport": "This file is not a gigboy press kit export.",
-    "notSetlistExport": "This file is not a gigboy setlist export."
+    "notSetlistExport": "This file is not a gigboy setlist export.",
+    "fileTooLarge": "This file is larger than {{limit}}.",
+    "archiveTooLarge": "This archive is larger than {{limit}}.",
+    "archiveHasTooManyFiles": "This archive has more than {{count}} song files.",
+    "archiveContentsTooLarge": "The song files in this archive are larger than {{limit}}.",
+    "anotherReplacementTargetsSong": "Another selected file is already replacing this song."
   },
   "inviteQr": {
     "scanToJoin": "Scan to join",
@@ -1912,5 +1924,82 @@
     "gig": "Gig",
     "rider": "Tech rider",
     "pressKit": "Press kit"
+  },
+  "songImport": {
+    "title": "Import songs",
+    "startIntro": "Choose ChordPro song files or a ZIP archive. Review the songs before anything is added to this band.",
+    "supportedFiles": "Supports .cho, .chopro, .pro, .chordpro, .txt, .md, .crd, .lyrics, .onsong and .zip files.",
+    "chooseFiles": "Choose files",
+    "chooseFilesAria": "Choose song files or ZIP archives",
+    "chooseDifferentFiles": "Choose different files",
+    "reviewSummary_one": "Review {{count}} song · {{duplicates}} possible duplicates · {{setlists}} setlists",
+    "reviewSummary_other": "Review {{count}} songs · {{duplicates}} possible duplicates · {{setlists}} setlists",
+    "unreadableFiles_one": "{{count}} file could not be read",
+    "unreadableFiles_other": "{{count}} files could not be read",
+    "moreFailures_one": "…and {{count}} more",
+    "moreFailures_other": "…and {{count}} more",
+    "matchesExisting": "Matches a song already in this band",
+    "matchesImport": "Matches earlier import item {{name}}",
+    "keyValue": "Key {{key}}",
+    "actionFor": "Import action for {{title}}",
+    "actions": {
+      "add": "Add",
+      "replace": "Replace existing",
+      "skip": "Skip",
+      "addCopy": "Add copy"
+    },
+    "noSongsFound": "No readable songs were found in the selected files.",
+    "importing": "Importing…",
+    "importSelected_one": "Import {{count}} song",
+    "importSelected_other": "Import {{count}} songs",
+    "summary": {
+      "added_one": "{{count}} song added",
+      "added_other": "{{count}} songs added",
+      "replaced_one": "{{count}} existing song replaced",
+      "replaced_other": "{{count}} existing songs replaced",
+      "skipped_one": "{{count}} song skipped",
+      "skipped_other": "{{count}} songs skipped",
+      "setlists_one": "{{count}} setlist imported",
+      "setlists_other": "{{count}} setlists imported",
+      "attachmentsFailed_one": "{{count}} attachment could not be uploaded",
+      "attachmentsFailed_other": "{{count}} attachments could not be uploaded",
+      "failed_one": "{{count}} failure",
+      "failed_other": "{{count}} failures",
+      "setlistsUpdated_one": "{{count}} setlist updated",
+      "setlistsUpdated_other": "{{count}} setlists updated"
+    },
+    "reviewWrongBand": "This review belongs to another band. Choose the files again.",
+    "setlistMissingSongs": "{{count}} referenced songs could not be imported."
+  },
+  "songResources": {
+    "title": "Free song resources",
+    "intro": "Download individual ChordPro files where offered, then choose them here. For copy/paste sources, use New song and check the preview before saving.",
+    "rightsNote": "GigBoy links to these collections but does not copy, scrape or bundle them. Check each site’s terms and song copyrights before importing.",
+    "items": {
+      "ozbcoz": {
+        "name": "OzBcoz ChordPro Library",
+        "description": "Direct .pro ChordPro downloads, one song at a time. Choose the instrument first; no verified bulk ChordPro archive."
+      },
+      "songbook19": {
+        "name": "Songbook19",
+        "description": "Free individual ChordPro files plus large Word/PDF books. No verified bulk ChordPro archive."
+      },
+      "chordie": {
+        "name": "Chordie",
+        "description": "A search index. Use its ChoPro view, copy the text, paste it into a new GigBoy song and correct the preview. No legitimate bulk download."
+      },
+      "dansAwesome": {
+        "name": "Dan's Big Awesome Acoustic Songbook",
+        "description": "Songs are maintained in ChordPro, but only HTML/PDF songbooks are published. Copy individual charts as a starting point and correct the conversion preview."
+      },
+      "ukes4fun": {
+        "name": "Ukes4Fun",
+        "description": "Plain-text .txt/.pro files in the author’s Dropbox. Use Dropbox’s own download controls for folders; no scraper needed."
+      },
+      "zachAttack": {
+        "name": "TheZachAttack01 songbook",
+        "description": "Public GitHub collection of .pro/.cho files. GitHub’s Code → Download ZIP works as a bulk mechanism; no license or redistribution rights are stated."
+      }
+    }
   }
 }
