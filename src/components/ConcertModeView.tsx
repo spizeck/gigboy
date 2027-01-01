@@ -627,6 +627,9 @@ export default function ConcertModeView({
   // A local layout change (notably opening the keyboard panel) should keep the same musical
   // line at the top instead of turning that member's page — or a leader's band — to another line.
   const layoutAnchorRef = useRef<{ songIndex: number; lineId: number } | null>(null);
+  // While the panel is open this is the musical position that opened it. Broadcast that
+  // stable line rather than whichever line pagination happens to place at the page top.
+  const panelPositionAnchorRef = useRef<{ songIndex: number; lineId: number } | null>(null);
   // Following a leader whose page holds more than this screen's: the last of this screen's
   // pages that the leader's page reaches, so a cue can say the next turn is this screen's own.
   const [leaderPageEnd, setLeaderPageEnd] = useState<{ songIndex: number; page: number } | null>(null);
@@ -646,17 +649,33 @@ export default function ConcertModeView({
   const currentPageRef = useRef(currentPageInSong);
   currentPageRef.current = currentPageInSong;
 
-  const captureCurrentPageLineAnchor = useCallback(() => {
+  const currentPageLineAnchor = useCallback(() => {
     const content = contentRef.current;
     const offsets = pageOffsetsRef.current;
     const pageTop = offsets[currentPageRef.current];
     const lines = content && pageTop !== undefined
       ? pageLineRange(content, pageTop, offsets[currentPageRef.current + 1])
       : null;
-    layoutAnchorRef.current = lines
+    return lines
       ? { songIndex: currentIndexRef.current, lineId: lines.first }
       : null;
   }, []);
+
+  const prepareKeyboardPanelLayoutAnchor = useCallback((opening: boolean) => {
+    const current = currentPageLineAnchor();
+    let anchor = current;
+    const stored = panelPositionAnchorRef.current;
+    const content = contentRef.current;
+    // Closing returns to the line that opened the panel when it is still the page being
+    // read; after intentional navigation it is no longer on the current page and the new
+    // page's own top line is the right anchor.
+    if (!opening && stored?.songIndex === currentIndexRef.current && content) {
+      const storedPage = pageOfLineId(content, pageOffsetsRef.current, stored.lineId);
+      if (storedPage === currentPageRef.current) anchor = stored;
+    }
+    layoutAnchorRef.current = anchor;
+    if (opening) panelPositionAnchorRef.current = anchor;
+  }, [currentPageLineAnchor]);
 
   const isMultiSong = songs.length > 1;
   const activeSong = songs[currentIndex] ?? null;
@@ -973,9 +992,18 @@ export default function ConcertModeView({
     }
     const content = contentRef.current;
     const pageTop = pageOffsets[currentPageInSong];
-    const lines = !continuous && content && pageTop !== undefined
+    let lines = !continuous && content && pageTop !== undefined
       ? pageLineRange(content, pageTop, pageOffsets[currentPageInSong + 1])
       : null;
+    let usedPanelPositionAnchor = false;
+    const panelAnchor = panelPositionAnchorRef.current;
+    if (!continuous && content && lines && panelAnchor?.songIndex === currentIndex) {
+      const anchorPage = pageOfLineId(content, pageOffsets, panelAnchor.lineId);
+      if (anchorPage === currentPageInSong) {
+        lines = { ...lines, first: panelAnchor.lineId };
+        usedPanelPositionAnchor = true;
+      } else panelPositionAnchorRef.current = null;
+    }
     const patch = {
       songIndex: currentIndex,
       pageIndex: currentPageInSong,
@@ -984,9 +1012,16 @@ export default function ConcertModeView({
       transpose,
     };
     // Re-measuring (which this also follows, as it can move the page's top line) mostly
-    // changes nothing worth sending.
+    // changes nothing worth sending. A local layout change can alter the page number or
+    // last visible line while the musical position line is unchanged; that is not a turn.
     const key = JSON.stringify(patch);
     if (key === lastPushRef.current) return;
+    const previous = lastPushRef.current ? JSON.parse(lastPushRef.current) as typeof patch : null;
+    const sameMusicalPosition = usedPanelPositionAnchor && patch.lineId !== null && previous
+      && previous.songIndex === patch.songIndex
+      && previous.lineId === patch.lineId
+      && previous.transpose === patch.transpose;
+    if (sameMusicalPosition) return;
     lastPushRef.current = key;
     sessionPush(patch);
   }, [sessionMode, sessionPush, currentIndex, currentPageInSong, transpose, pageOffsets, continuous]);
@@ -1037,6 +1072,7 @@ export default function ConcertModeView({
         // coincidence. Keep that from looking like an intentional return to the leader's page.
         if (divergedFromLeader && followAnchorRef.current) followAnchorRef.current.page = -1;
       } else if (!resolved) setCurrentPageInSong((p) => Math.min(p, offsets.length - 1));
+      if (!keyboardPanelOpen) panelPositionAnchorRef.current = null;
     };
 
     const observer = new ResizeObserver(measure);
@@ -2442,7 +2478,7 @@ export default function ConcertModeView({
                   className={`concert-icon-btn${keyboardPanelOpen ? ' is-active' : ''}`}
                   onClick={() => {
                     const next = !keyboardPanelOpen;
-                    if (!continuous) captureCurrentPageLineAnchor();
+                    if (!continuous) prepareKeyboardPanelLayoutAnchor(next);
                     setKeyboardPanelOpen(next);
                     storeValue(KEYBOARD_PANEL_KEY, next ? '1' : '0');
                   }}
@@ -2593,7 +2629,7 @@ export default function ConcertModeView({
                 notation={chordNotation}
                 onChordPress={(chord, rect) => setActiveChord({ chord, rect })}
                 onClose={() => {
-                  if (!continuous) captureCurrentPageLineAnchor();
+                  if (!continuous) prepareKeyboardPanelLayoutAnchor(false);
                   setKeyboardPanelOpen(false);
                   storeValue(KEYBOARD_PANEL_KEY, '0');
                 }}
