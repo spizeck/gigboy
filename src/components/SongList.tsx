@@ -467,7 +467,7 @@ export default function SongList({
             <option value="date-asc">{t('songList.sortDateAsc')}</option>
           </select>
         </div>
-        {(activeFilterCount > 0 || filterOptions.languages.length > 1 || filterOptions.keys.length > 0 || filterOptions.chords.length > 0 || filterOptions.hasTempo || filterOptions.artists.length > 1) && (
+        {(activeFilterCount > 0 || filterOptions.languages.length > 1 || filterOptions.keys.length > 0 || filterOptions.chords.length > 0 || filterOptions.hasTempo || filterOptions.hasDuration || filterOptions.hasChords || filterOptions.artists.length > 1) && (
           <button
             type="button"
             className={`song-filter-toggle${activeFilterCount > 0 ? ' active' : ''}`}
@@ -699,7 +699,7 @@ export default function SongList({
                 placeholder={t('songList.pickerSearchPlaceholder')}
               />
               <SearchClearButton value={pickerQuery} onClear={() => setPickerQuery('')} className="search-clear--picker" />
-              {(pickerFilterOptions.languages.length > 1 || pickerFilterOptions.keys.length > 0 || pickerFilterOptions.hasTempo || pickerFilterOptions.hasDuration) && (
+              {(pickerFilterOptions.languages.length > 1 || pickerFilterOptions.keys.length > 0 || pickerFilterOptions.hasTempo || pickerFilterOptions.hasDuration || pickerFilterOptions.hasChords) && (
                 <button
                   type="button"
                   className={`song-filter-toggle song-filter-toggle--compact${pickerActiveFilterCount > 0 ? ' active' : ''}`}
