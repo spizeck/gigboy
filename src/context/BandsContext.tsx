@@ -1,6 +1,6 @@
 import i18n from '../i18n';
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { generateId } from '../lib/uuid';
 import type {
@@ -226,6 +226,7 @@ export function BandsProvider({ children }: { children: ReactNode }) {
   const { byBandId: bandToursByBandId, set: setBandToursByBandId, load: loadTours, get: getTours, edit: editTour } = useBandItems(dataClient.bandTours);
   const [bandGigsByBandId, setBandGigsByBandId] = useState<Record<string, Gig[]>>({});
   const [bandTrashByBandId, setBandTrashByBandId] = useState<Record<string, TrashListItem[]>>({});
+  const bandSongRefreshTails = useRef(new Map<string, Promise<void>>());
   const [fetching, setFetching] = useState(false);
   // The first fetch for a user only starts in an effect, so `fetching` alone is
   // false on the first render after sign-in; treat that gap as loading too, or
@@ -288,9 +289,19 @@ export function BandsProvider({ children }: { children: ReactNode }) {
   const refreshBandSongs = useCallback(async (bandId: string) => {
     if (!userId) return;
 
-    const songs = sortBandSongs(await dataClient.bandSongs.list(bandId));
-
-    loadSongs(bandId, songs);
+    // Serialize overlapping reads so an older response cannot finish after the newest
+    // refresh and put its stale library back on screen.
+    const previous = bandSongRefreshTails.current.get(bandId) ?? Promise.resolve();
+    const refresh = previous.catch(() => {}).then(async () => {
+      const songs = sortBandSongs(await dataClient.bandSongs.list(bandId));
+      loadSongs(bandId, songs);
+    });
+    bandSongRefreshTails.current.set(bandId, refresh);
+    try {
+      await refresh;
+    } finally {
+      if (bandSongRefreshTails.current.get(bandId) === refresh) bandSongRefreshTails.current.delete(bandId);
+    }
   }, [loadSongs, userId]);
 
   const refreshBandSongLists = useCallback(async (bandId: string) => {
