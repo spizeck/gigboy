@@ -430,7 +430,12 @@ export default function BandDetailPage() {
           missingRefs.add(entry.ref);
           continue;
         }
-        if (songIds.includes(songId)) continue;
+        if (songIds.includes(songId)) {
+          // Duplicate backup rows collapse to one library song. Keep a later note when the
+          // first occurrence had none; the model can store only one note per song id.
+          if (entry.note && !songNotes[songId]) songNotes[songId] = entry.note;
+          continue;
+        }
         songIds.push(songId);
         if (entry.note) songNotes[songId] = entry.note;
       }
