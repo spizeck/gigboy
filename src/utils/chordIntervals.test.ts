@@ -29,6 +29,9 @@ describe('the notes of a chord name', () => {
     ['Cmaj9', 'C D E G B'],
     ['C7b9', 'C Db E G Bb'],
     ['C7#9', 'C Eb E G Bb'],
+    ['C7#11', 'C E Gb G Bb'],
+    ['C7b13', 'C E G Ab Bb'],
+    ['C9#11', 'C D E Gb G Bb'],
   ])('%s is %s', (chord, notes) => expect(spelled(chord)).toBe(notes));
 
   it.each([

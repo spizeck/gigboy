@@ -3,13 +3,15 @@
  * The server validates the same keys (server/lib/userPreferences.ts).
  */
 export type DownbeatColor = 'amber' | 'red' | 'green' | 'blue' | 'purple' | 'accent';
-/** Which chord diagram tapping a chord shows; 'none' = chords aren't tappable. */
-export type ChordDiagramChoice = 'guitar' | 'ukulele' | 'piano' | 'none';
+/** Which instrument/view a member uses; 'none' = chords aren't tappable. */
+export type ChordDiagramChoice = 'guitar' | 'ukulele' | 'piano' | 'vocals' | 'none';
+/** Coarse song presentation shared by the song page and concert mode. */
+export type SongViewChoice = 'guitar' | 'piano' | 'vocals';
 /** How chord names are written: letters (C D E) or solfège (Do Re Mi). */
 export type ChordNameChoice = 'anglo' | 'spanish';
 
 export interface UserPreferences {
-  /** The instrument whose chord diagram pops up when a chord is tapped. Default guitar. */
+  /** The member's instrument/view choice. Default guitar. */
   chordDiagramInstrument?: ChordDiagramChoice;
   /** Letter or solfège chord names, on the song page and in concert mode. Default letters. */
   chordNotation?: ChordNameChoice;
@@ -28,6 +30,7 @@ export const CHORD_DIAGRAM_OPTIONS: { value: ChordDiagramChoice }[] = [
   { value: 'guitar' },
   { value: 'ukulele' },
   { value: 'piano' },
+  { value: 'vocals' },
   { value: 'none' },
 ];
 
@@ -42,12 +45,20 @@ export function chordNotationPreference(prefs: UserPreferences | undefined): Cho
   return prefs?.chordNotation ?? 'anglo';
 }
 
-/** The chord diagram instrument to show for these preferences, or null for none. */
+/** The chord diagram instrument to show, or null when chords are not tappable. */
 export function chordDiagramInstrument(
   prefs: UserPreferences | undefined,
-): Exclude<ChordDiagramChoice, 'none'> | null {
+): Exclude<ChordDiagramChoice, 'none' | 'vocals'> | null {
   const choice = prefs?.chordDiagramInstrument ?? DEFAULT_CHORD_DIAGRAM;
-  return choice === 'none' ? null : choice;
+  return choice === 'none' || choice === 'vocals' ? null : choice;
+}
+
+/** The member's preferred song presentation. Ukulele and None keep the standard chart. */
+export function songViewInstrument(prefs: UserPreferences | undefined): SongViewChoice {
+  const choice = prefs?.chordDiagramInstrument ?? DEFAULT_CHORD_DIAGRAM;
+  if (choice === 'piano') return 'piano';
+  if (choice === 'vocals') return 'vocals';
+  return 'guitar';
 }
 
 export const DEFAULT_DOWNBEAT_COLOR: DownbeatColor = 'amber';

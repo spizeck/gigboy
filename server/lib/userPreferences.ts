@@ -5,13 +5,13 @@
  */
 export const DOWNBEAT_COLORS = ['amber', 'red', 'green', 'blue', 'purple', 'accent'] as const;
 export type DownbeatColor = (typeof DOWNBEAT_COLORS)[number];
-export const CHORD_DIAGRAM_CHOICES = ['guitar', 'ukulele', 'piano', 'none'] as const;
+export const CHORD_DIAGRAM_CHOICES = ['guitar', 'ukulele', 'piano', 'vocals', 'none'] as const;
 export type ChordDiagramChoice = (typeof CHORD_DIAGRAM_CHOICES)[number];
 export const CHORD_NAME_CHOICES = ['anglo', 'spanish'] as const;
 export type ChordNameChoice = (typeof CHORD_NAME_CHOICES)[number];
 
 export interface UserPreferences {
-  /** The instrument whose chord diagram pops up when a chord is tapped. Default guitar. */
+  /** The member's instrument/view choice. Default guitar. */
   chordDiagramInstrument?: ChordDiagramChoice;
   /** Letter or solfège chord names, on the song page and in concert mode. Default letters. */
   chordNotation?: ChordNameChoice;

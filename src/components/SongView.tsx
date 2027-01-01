@@ -18,6 +18,7 @@ import {
   Metronome,
   History,
   Music,
+  Piano,
   X,
 } from 'lucide-react';
 import MoreMenu from './ui/MoreMenu';
@@ -25,7 +26,9 @@ import toast from '../utils/anchoredToast';
 import type { Song, LyricTextNote } from '../types';
 import ChordDisplay, { type ChordOccurrence } from './ChordDisplay';
 import ChordDiagram, { type DiagramInstrument } from './ChordDiagram';
-import { chordDiagramInstrument, chordNotationPreference } from '../lib/userPreferences';
+import KeyboardChordPanel from './KeyboardChordPanel';
+import { chordDiagramInstrument, chordNotationPreference, songViewInstrument } from '../lib/userPreferences';
+import { readStoredString, writeStoredString } from '../lib/safeStorage';
 import LanguageBadge from './LanguageBadge';
 import SongMetaBadges from './SongMetaBadges';
 import AddToMenu from './AddToMenu';
@@ -82,6 +85,12 @@ type SongPageState = {
   setlistConcertRoute?: string;
 };
 
+const KEYBOARD_PANEL_KEY = 'gigboy.keyboardChordPanel';
+
+function readKeyboardPanelOpen(): boolean {
+  return readStoredString(KEYBOARD_PANEL_KEY) !== '0';
+}
+
 export default function SongView({ song, accentColor, bandId }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -111,7 +120,9 @@ export default function SongView({ song, accentColor, bandId }: Props) {
   const { user } = useAuth();
   // Personal: bandmates play different instruments, so it's a profile preference. Null = none.
   const chordInstrument: DiagramInstrument | null = chordDiagramInstrument(user?.preferences);
+  const songInstrumentView = songViewInstrument(user?.preferences);
   const chordNotation: ChordNotation = chordNotationPreference(user?.preferences);
+  const showSongChords = songInstrumentView !== 'vocals';
   const availableBands = bands ?? [];
 
   const band = availableBands.find((b) => b.id === bandId) ?? null;
@@ -122,6 +133,8 @@ export default function SongView({ song, accentColor, bandId }: Props) {
   const transpose = song.preferredTranspose ?? 0;
   const attributionLine = useMemo(() => songAttributionLine(song, t), [song, t]);
   const [capo, saveCapo] = useMyCapo(bandId, song.id);
+  // Capo shapes are a fretted-instrument concern; keyboard and vocal views stay in the band's sounding key.
+  const displayCapo = songInstrumentView === 'guitar' ? capo : 0;
   async function setTranspose(next: number) {
     const err = await saveBandSongTranspose(bandId, song.id, next);
     if (err) toast.error(t('songView.updateKeyFailed', { error: err }));
@@ -141,6 +154,7 @@ export default function SongView({ song, accentColor, bandId }: Props) {
   const [showRecorder, setShowRecorder] = useState(false);
   const [showAttachments, setShowAttachments] = useState(false);
   const [showChordFinder, setShowChordFinder] = useState(false);
+  const [keyboardPanelOpen, setKeyboardPanelOpenState] = useState(readKeyboardPanelOpen);
   const [autoPlayMediaOnOpen, setAutoPlayMediaOnOpen] = useState(false);
   const media = song.playbackUrl ? parseSongMedia(song.playbackUrl) : null;
   const canDeleteSong = true;
@@ -240,6 +254,15 @@ export default function SongView({ song, accentColor, bandId }: Props) {
     },
     [],
   );
+
+  const handleKeyboardPanelChordPress = useCallback((chord: string, rect: DOMRect, element: HTMLElement) => {
+    setActiveChord({ chord, rect, element, occurrence: { sourceLine: -1, occurrenceIndex: -1 } });
+  }, []);
+
+  const setKeyboardPanelOpen = useCallback((open: boolean) => {
+    setKeyboardPanelOpenState(open);
+    writeStoredString(KEYBOARD_PANEL_KEY, open ? '1' : '0');
+  }, []);
 
   const handleRenameChordOccurrence = useCallback(
     async (newChordName: string, frets: number[]) => {
@@ -588,34 +611,36 @@ export default function SongView({ song, accentColor, bandId }: Props) {
                   )}
                 </div>
 
-                <div className="song-tool song-tool--stepper">
-                  <div className={`key-stepper${capo > 0 ? ' key-stepper--changed' : ''}`} role="group" aria-label={t('songView.myCapoCaption')}>
-                    <button
-                      type="button"
-                      className="key-stepper-btn"
-                      onClick={() => { void setCapo(Math.max(0, capo - 1)); }}
-                      disabled={capo <= 0}
-                      aria-label={t('songView.decreaseCapo')}
-                      title={t('songView.decreaseCapo')}
-                    >
-                      −
-                    </button>
-                    <span className="key-stepper-value" aria-live="polite">
-                      <b>{capo === 0 ? t('songView.capoOff') : capo}</b>
-                    </span>
-                    <button
-                      type="button"
-                      className="key-stepper-btn"
-                      onClick={() => { void setCapo(Math.min(12, capo + 1)); }}
-                      disabled={capo >= 12}
-                      aria-label={t('songView.increaseCapo')}
-                      title={t('songView.increaseCapo')}
-                    >
-                      +
-                    </button>
+                {songInstrumentView === 'guitar' && (
+                  <div className="song-tool song-tool--stepper">
+                    <div className={`key-stepper${capo > 0 ? ' key-stepper--changed' : ''}`} role="group" aria-label={t('songView.myCapoCaption')}>
+                      <button
+                        type="button"
+                        className="key-stepper-btn"
+                        onClick={() => { void setCapo(Math.max(0, capo - 1)); }}
+                        disabled={capo <= 0}
+                        aria-label={t('songView.decreaseCapo')}
+                        title={t('songView.decreaseCapo')}
+                      >
+                        −
+                      </button>
+                      <span className="key-stepper-value" aria-live="polite">
+                        <b>{capo === 0 ? t('songView.capoOff') : capo}</b>
+                      </span>
+                      <button
+                        type="button"
+                        className="key-stepper-btn"
+                        onClick={() => { void setCapo(Math.min(12, capo + 1)); }}
+                        disabled={capo >= 12}
+                        aria-label={t('songView.increaseCapo')}
+                        title={t('songView.increaseCapo')}
+                      >
+                        +
+                      </button>
+                    </div>
+                    <span className="song-tool-caption">{t('songView.myCapoCaption')}</span>
                   </div>
-                  <span className="song-tool-caption">{t('songView.myCapoCaption')}</span>
-                </div>
+                )}
               </div>
 
               <span className="song-tools-divider" aria-hidden="true" />
@@ -689,13 +714,25 @@ export default function SongView({ song, accentColor, bandId }: Props) {
                   />
                 )}
 
-                <ToolButton
-                  icon={<ChordIcon size={21} className="song-tool-chord-icon" />}
-                  label={t('songView.chordFinder')}
-                  active={showChordFinder}
-                  onClick={() => setShowChordFinder((prev) => !prev)}
-                  ariaLabel={showChordFinder ? t('songView.hideChordFinder') : t('songView.showChordFinder')}
-                />
+                {songInstrumentView === 'piano' && (
+                  <ToolButton
+                    icon={<Piano size={20} />}
+                    label={t('songView.keyboardChords')}
+                    active={keyboardPanelOpen}
+                    onClick={() => setKeyboardPanelOpen(!keyboardPanelOpen)}
+                    ariaLabel={keyboardPanelOpen ? t('songView.hideKeyboardChords') : t('songView.showKeyboardChords')}
+                  />
+                )}
+
+                {songInstrumentView !== 'vocals' && (
+                  <ToolButton
+                    icon={<ChordIcon size={21} className="song-tool-chord-icon" />}
+                    label={t('songView.chordFinder')}
+                    active={showChordFinder}
+                    onClick={() => setShowChordFinder((prev) => !prev)}
+                    ariaLabel={showChordFinder ? t('songView.hideChordFinder') : t('songView.showChordFinder')}
+                  />
+                )}
 
               </div>
 
@@ -723,7 +760,7 @@ export default function SongView({ song, accentColor, bandId }: Props) {
               </div>
             </div>
 
-            {(showMetronome || showTuner || (media && showMediaPlayer && song.playbackUrl) || (user && showNotes) || (user && showRecorder) || (user && showAttachments) || showChordFinder || (user && showHistory)) && (
+            {(showMetronome || showTuner || (media && showMediaPlayer && song.playbackUrl) || (user && showNotes) || (user && showRecorder) || (user && showAttachments) || (showChordFinder && songInstrumentView !== 'vocals') || (user && showHistory)) && (
               <div className={`song-toolbar-tools-grid${!toolbarVisible ? ' song-toolbar-tools-grid--floating' : ''}`}>
                 {showTuner && (
                   <div className="song-toolbar-tool-card">
@@ -853,7 +890,7 @@ export default function SongView({ song, accentColor, bandId }: Props) {
                   </div>
                 )}
 
-                {showChordFinder && (
+                {showChordFinder && songInstrumentView !== 'vocals' && (
                   <div className="song-toolbar-tool-card song-toolbar-tool-card--chord-finder">
                     <div className="song-toolbar-tool-card-header">
                       <span className="song-toolbar-tool-card-title">
@@ -891,17 +928,29 @@ export default function SongView({ song, accentColor, bandId }: Props) {
       </div>
 
       <div className="song-view-body">
+        {songInstrumentView === 'piano' && keyboardPanelOpen && (
+          <KeyboardChordPanel
+            chordpro={song.chordpro}
+            transpose={transpose + (song.capo ?? 0)}
+            keyTranspose={transpose}
+            songKey={song.key}
+            notation={chordNotation}
+            onChordPress={handleKeyboardPanelChordPress}
+            onClose={() => setKeyboardPanelOpen(false)}
+          />
+        )}
         <div className="song-notes-stage">
           <ChordDisplay
             chordpro={song.chordpro}
             transpose={transpose}
             songKey={song.key}
             originalCapo={song.capo ?? 0}
-            capo={capo}
+            capo={displayCapo}
+            showChords={showSongChords}
             notation={chordNotation}
             timeSignature={song.timeSignature}
             instrument={chordInstrument ?? undefined}
-            onChordClick={!showNotes && chordInstrument ? handleChordClick : undefined}
+            onChordClick={!showNotes && showSongChords && chordInstrument ? handleChordClick : undefined}
             pinnedLineIds={pinnedLineIds}
             hideMetaDirectives
           />

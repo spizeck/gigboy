@@ -10,40 +10,56 @@ function renderPiano(chord: string) {
   );
 }
 
-function shownOctaves(): number {
-  return Number(document.querySelector('.piano-diagram')?.getAttribute('data-octaves'));
+function activeKeys(selector = '.piano-key--active') {
+  return [...document.querySelectorAll(selector)];
 }
 
-describe('ChordDiagram piano octaves', () => {
-  it('pads a one-octave chord to two octaves', () => {
+describe('ChordDiagram piano keyboard', () => {
+  it('shows a beginner two-hand major triad with note names and fingering', () => {
     renderPiano('C');
-    expect(shownOctaves()).toBe(2);
+
+    expect(screen.getByRole('img', { name: 'Piano chord diagram for C' })).toBeTruthy();
+    expect(activeKeys('.piano-key--active.piano-key--left')).toHaveLength(1);
+    expect(activeKeys('.piano-key--active.piano-key--right')).toHaveLength(3);
+    expect(document.body.textContent).toContain('Left hand');
+    expect(document.body.textContent).toContain('Right hand');
+    expect([...document.querySelectorAll('.piano-finger--right text')].map((el) => el.textContent)).toEqual(['1', '3', '5']);
   });
 
-  it('shows two octaves for a chord crossing one octave boundary', () => {
-    renderPiano('G7');
-    expect(shownOctaves()).toBe(2);
+  it('uses the slash-bass note in the left hand', () => {
+    renderPiano('C/G');
+    const summary = document.querySelector('.piano-hand-summary');
+    expect(summary?.textContent).toContain('G');
+    expect(activeKeys()).toHaveLength(4);
   });
 
-  it('shows three octaves only when the chord touches three', () => {
-    renderPiano('Bm9'); // B3–C#5
-    expect(shownOctaves()).toBe(3);
-  });
+  it('shows inversion shapes only after the advanced inversion toggle is enabled', () => {
+    renderPiano('C7');
+    expect(activeKeys()).toHaveLength(5);
 
-  it('drops an empty lowest octave in a high inversion', () => {
-    renderPiano('B7');
     fireEvent.click(screen.getByLabelText('Inverted chords'));
-    fireEvent.click(screen.getByRole('button', { name: '3rd inv' })); // A4–F#5
-    expect(shownOctaves()).toBe(2);
+    fireEvent.click(screen.getByRole('button', { name: '2nd inv' }));
+
+    expect(activeKeys()).toHaveLength(4);
+    expect(activeKeys('.piano-key--active.piano-key--left')).toHaveLength(0);
   });
 
-  it('puts the ninth lowest in the last inversion of a ninth chord', () => {
+  it('uses the chord third as the first-inversion bass for compact added-ninth chords', () => {
     renderPiano('Cadd9');
     fireEvent.click(screen.getByLabelText('Inverted chords'));
-    fireEvent.click(screen.getByRole('button', { name: '3rd inv' }));
-    const keys = [...document.querySelectorAll<HTMLElement>('.piano-diagram > div')];
-    // White keys come first, left to right. The lowest C isn't part of this voicing.
-    const lowest = keys.findIndex((key) => key.style.background !== keys[0].style.background);
-    expect(lowest).toBe(1); // D, the second white key
+    fireEvent.click(screen.getByRole('button', { name: '1st inv' }));
+
+    const positions = activeKeys().map((key) => ({
+      x: Number(key.getAttribute('x') ?? 0),
+      name: key.closest('g')?.querySelector('.piano-key-label')?.textContent,
+    }));
+    const lowest = positions.reduce((best, key) => (key.x < best.x ? key : best));
+    expect(lowest.name).toBe('E');
+  });
+
+  it('fails closed for parenthesized alterations instead of drawing guessed notes', () => {
+    renderPiano('C7(b9)');
+    expect(screen.getByText('C7(b9) is an advanced chord, so no simple beginner diagram is shown.')).toBeTruthy();
+    expect(activeKeys()).toHaveLength(0);
   });
 });
