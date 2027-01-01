@@ -366,19 +366,10 @@ export default function BandDetailPage() {
       successfulSongIdByKey.set(planned.key, song.id);
       if (planned.ref) songIdByRef.set(planned.ref, song.id);
       const importedAttachments = planned.attachments ?? [];
+      let existingAttachments: Awaited<ReturnType<typeof dataClient.bandAttachments.list>> = [];
       if (replacing && importedAttachments.length > 0) {
-        // Replacements should refresh same-named backup PDFs rather than append stale copies;
-        // unrelated manually uploaded attachments are left alone.
-        const importedNames = new Set(importedAttachments.map((attachment) => attachment.name));
         try {
-          const existingAttachments = await dataClient.bandAttachments.list(band.id, song.id);
-          for (const existingAttachment of existingAttachments.filter((attachment) => importedNames.has(attachment.name))) {
-            try {
-              await dataClient.bandAttachments.remove(band.id, song.id, existingAttachment.id);
-            } catch {
-              attachmentsFailed += 1;
-            }
-          }
+          existingAttachments = await dataClient.bandAttachments.list(band.id, song.id);
         } catch {
           attachmentsFailed += 1;
         }
@@ -388,6 +379,17 @@ export default function BandDetailPage() {
           await dataClient.bandAttachments.upload(band.id, song.id, attachment);
         } catch {
           attachmentsFailed += 1;
+          continue;
+        }
+        if (!replacing) continue;
+        // Remove the superseded same-named PDF only after its replacement upload succeeds;
+        // unrelated manually uploaded attachments are left alone.
+        for (const existingAttachment of existingAttachments.filter((candidate) => candidate.name === attachment.name)) {
+          try {
+            await dataClient.bandAttachments.remove(band.id, song.id, existingAttachment.id);
+          } catch {
+            attachmentsFailed += 1;
+          }
         }
       }
       return replacing ? 'replace' as const : 'add' as const;
