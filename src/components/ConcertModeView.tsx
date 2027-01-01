@@ -1030,8 +1030,13 @@ export default function ConcertModeView({
       const resolvedLayout = !resolved && layoutAnchor?.songIndex === currentIndexRef.current
         ? pageOfLineId(content, offsets, layoutAnchor.lineId)
         : null;
-      if (resolvedLayout !== null) setCurrentPageInSong(resolvedLayout);
-      else if (!resolved) setCurrentPageInSong((p) => Math.min(p, offsets.length - 1));
+      if (resolvedLayout !== null) {
+        const divergedFromLeader = anchor !== null && anchor.page !== null && anchor.page !== currentPageRef.current;
+        setCurrentPageInSong(resolvedLayout);
+        // Reflowing can land a locally diverged follower on the stale leader page number by
+        // coincidence. Keep that from looking like an intentional return to the leader's page.
+        if (divergedFromLeader && followAnchorRef.current) followAnchorRef.current.page = -1;
+      } else if (!resolved) setCurrentPageInSong((p) => Math.min(p, offsets.length - 1));
     };
 
     const observer = new ResizeObserver(measure);
