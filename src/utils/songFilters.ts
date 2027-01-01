@@ -94,7 +94,12 @@ function normalizeExtractedChord(raw: string): string | undefined {
 export function extractSongChords(chordpro: string | undefined): string[] {
   const chords: string[] = [];
   const seen = new Set<string>();
-  for (const match of (chordpro ?? '').matchAll(/\[([^\]]+)\]/g)) {
+  // Full-line directives and source comments can mention chords in brackets without those
+  // chords being played in the chart (for example "{comment: try [F#] here}").
+  const playableLines = (chordpro ?? '').split('\n')
+    .filter((line) => !/^\s*(?:\{[^}]*\}|#)/.test(line))
+    .join('\n');
+  for (const match of playableLines.matchAll(/\[([^\]]+)\]/g)) {
     const chord = normalizeExtractedChord(match[1]);
     if (chord && !seen.has(chord)) {
       seen.add(chord);

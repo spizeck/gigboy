@@ -87,6 +87,7 @@ describe('chord discovery filters', () => {
   it('extracts distinct playable chords in first-use order', () => {
     expect(extractSongChords(chart)).toEqual(['C', 'G7', 'Am', 'C/G']);
     expect(extractSongChords('[Verse]\n[Bbmaj7]x')).toEqual(['Bbmaj7']);
+    expect(extractSongChords('{comment: try [F#] here}\n# [G] note\n[C]hi')).toEqual(['C']);
   });
 
   it('filters by transparent unique-chord-count buckets', () => {
