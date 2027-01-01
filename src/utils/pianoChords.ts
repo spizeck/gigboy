@@ -118,22 +118,44 @@ export function isSupportedPianoChord(chord: string): boolean {
   const parts = splitChordName(chord);
   if (!parts || !supportedQuality(parts.quality)) return false;
   const model = parseChordModel(normalizeChordSymbols(chord.trim()));
-  return Boolean(model && playableRightHandIntervals(pianoRightHandIntervals(model)));
+  const quality = qualityForParsing(parts.quality);
+  return Boolean(model && playableRightHandIntervals(pianoRightHandIntervals(model, quality)));
+}
+
+function inversionRank(interval: number, quality: string, model: ChordModel): number {
+  const pitchClass = ((interval % 12) + 12) % 12;
+  if (model.triadIntervals.includes(interval)) {
+    if (pitchClass === 0) return 0;
+    if ([2, 3, 4, 5].includes(pitchClass)) return 1;
+    return 2;
+  }
+  // Stack extensions in chord-construction order rather than keyboard pitch order:
+  // seventh, ninth, eleventh, then thirteenth after the triad.
+  const degree = degreeOffset(interval, quality) % 7;
+  if (degree === 5) return quality.includes('13') ? 6 : 3;
+  switch (degree) {
+    case 2: return 1;
+    case 4: return 2;
+    case 6: return 3;
+    case 1: return 4;
+    case 3: return 5;
+    default: return 6;
+  }
 }
 
 /**
  * Root-position pitch classes in chord-construction order. The keys themselves stay compact
  * (Cadd9 is played C D E G), while the order preserves inversion semantics (C E G D).
  */
-export function pianoRightHandIntervals(model: ChordModel): number[] {
-  const triad = new Set(model.triadIntervals);
+export function pianoRightHandIntervals(model: ChordModel, quality = ''): number[] {
   const seen = new Set<number>();
   return model.fullIntervals
-    .map((interval) => ({
+    .map((interval, index) => ({
       pitchClass: ((interval % 12) + 12) % 12,
-      order: !triad.has(interval) && interval < 7 ? interval + 12 : interval,
+      rank: inversionRank(interval, quality, model),
+      index,
     }))
-    .sort((a, b) => a.order - b.order)
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
     .filter(({ pitchClass }) => {
       if (seen.has(pitchClass)) return false;
       seen.add(pitchClass);
@@ -229,7 +251,7 @@ export function parsePianoChord(chord: string): PianoChord | null {
   const bassPc = NOTE_PITCH_CLASSES[bassName];
   if (bassPc === undefined) return null;
 
-  const intervals = playableRightHandIntervals(pianoRightHandIntervals(model));
+  const intervals = playableRightHandIntervals(pianoRightHandIntervals(model, quality));
   if (!intervals) return null;
 
   // Display the compact voicing low-to-high even though rightHandIntervals keeps chord
