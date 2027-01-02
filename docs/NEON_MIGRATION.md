@@ -44,7 +44,8 @@ Use a dedicated Neon project. Do not share another application's project or data
    - direct/non-pooled URL: same endpoint without `-pooler`; goes in `gigboy-neon-database-direct-url`
 
    Both should use TLS parameters supplied by Neon (normally `sslmode=require`, optionally `channel_binding=require` when the client supports it). Migrations use the direct URL because the migration advisory lock is session-scoped.
-7. Create an empty validation branch, normally `migration-validation`, as a child of the empty production branch before any final copy. Because Neon storage branches with the database, record the validation branch's own `NEON_STORAGE_ENDPOINT` for validation commands. A credential created on `main` is valid on this descendant branch.
+7. Create an empty validation branch, normally `migration-validation`, as a child of the empty production branch before any final copy. Because Neon storage branches with the database, record the validation branch's own `NEON_STORAGE_ENDPOINT` for validation commands. A credential created on `main` is valid on this descendant branch. This branch is only for automated migration rehearsal/reconciliation: once production data is copied into it, do not use it for interactive tests, local development or repeated application experimentation.
+8. For application behavior checks, create a separate acceptance branch, normally `acceptance-validation`, as a child of the same empty production branch before the final copy. Run Gigboy's migrations there and create only synthetic users, bands, songs, recordings and attachments. Do not copy production data into this branch.
 
 ## Required Secret Manager values
 
@@ -56,6 +57,24 @@ Create these alongside the existing Supabase secrets; do not overwrite the Supab
 - `gigboy-neon-storage-secret-access-key`: Neon credential secret
 
 The existing `gigboy-database-url` and `gigboy-supabase-service-role-key` must remain unchanged for rollback.
+
+Before changing the production trigger or running a Neon deployment, grant the Cloud Run runtime service account `roles/secretmanager.secretAccessor` on each new Neon secret. `scripts/deploy-cloud-run.sh` does this when it commissions/reconciles the deployment; for a trigger-only cutover run the equivalent binding first:
+
+```bash
+for secret in \
+  gigboy-neon-database-url \
+  gigboy-neon-database-direct-url \
+  gigboy-neon-storage-access-key-id \
+  gigboy-neon-storage-secret-access-key
+do
+  gcloud secrets add-iam-policy-binding "$secret" \
+    --project <family-project> \
+    --member serviceAccount:<runtime-service-account>@<family-project>.iam.gserviceaccount.com \
+    --role roles/secretmanager.secretAccessor
+done
+```
+
+For the synthetic acceptance deployment, also create validation-scoped secrets such as `gigboy-neon-validation-database-url`, `gigboy-neon-validation-database-direct-url`, `gigboy-neon-validation-storage-access-key-id` and `gigboy-neon-validation-storage-secret-access-key`, containing the `acceptance-validation` branch values. Grant the same runtime service account access to them. Keeping validation secrets separate prevents the tagged revision from silently picking up production `latest` values later.
 
 ## Operator environment
 
@@ -117,7 +136,7 @@ Run this before scheduling production cutover. Use a local output directory outs
    ```
 
    `copy` is resumable/idempotent. `verify` checks destination object count, exact keys, sizes, SHA-256 checksums, content types and copied metadata. When database URLs are present it also compares public table names/row counts, Drizzle migration hashes and storage keys referenced by recordings, attachments, press-kit images, band logos and trash payloads. Results are written to `verification-summary.json`.
-4. Validate the application against the validation branch before cutover. Preferred: deploy the candidate image as a **no-traffic tagged Cloud Run revision** using the Neon validation database/storage configuration, then test through that revision URL. A no-traffic revision does not move production users off Supabase. Do not use real family data beyond what was already migrated for this approved validation.
+4. Validate application behavior against the separate synthetic `acceptance-validation` branch, not the production-copy `migration-validation` branch. Preferred: deploy the candidate image as a **no-traffic tagged Cloud Run revision** using that synthetic Neon database/storage configuration, then test through the tagged revision URL. When using `scripts/deploy-cloud-run.sh`, set `REVISION_TAG=neon-validation`, the acceptance branch's `NEON_STORAGE_ENDPOINT`, and the validation secret-name overrides (`NEON_DATABASE_SECRET`, `NEON_DATABASE_DIRECT_SECRET`, `NEON_STORAGE_ACCESS_KEY_SECRET` and `NEON_STORAGE_SECRET_KEY_SECRET`). The deployment leaves production traffic unchanged. Interactive acceptance testing must use synthetic fixtures only. Do not copy production data into local development, preview/test environments or this acceptance branch.
 5. Application acceptance checks:
    - existing test user can sign in;
    - band editor/viewer permissions still behave correctly;
@@ -131,16 +150,34 @@ Run this before scheduling production cutover. Use a local output directory outs
 
 ## Final production cutover
 
-Schedule a short maintenance window. The application has no maintenance-mode feature, so enforce the write stop by moving Cloud Run traffic to a non-application placeholder revision before the final copy:
+Schedule a short maintenance window. The application has no maintenance-mode feature, so enforce the write stop by moving Cloud Run traffic to a non-application placeholder revision before the final copy. First record the revision currently receiving production traffic:
+
+```bash
+PREVIOUS_REVISION=$(gcloud run services describe gigboy \
+  --project <family-project> \
+  --region us-east1 \
+  --format='value(status.traffic[0].revisionName)')
+echo "$PREVIOUS_REVISION"
+```
+
+Then create a placeholder revision and explicitly move all traffic to its tag. The explicit traffic update is required because tagged/no-traffic validation deployments and manual rollbacks can leave traffic pinned to an older application revision. The placeholder image listens on port 8080, so set that port rather than inheriting Gigboy's port 6168:
 
 ```bash
 gcloud run deploy gigboy \
   --project <family-project> \
   --region us-east1 \
-  --image us-docker.pkg.dev/cloudrun/container/hello
+  --image us-docker.pkg.dev/cloudrun/container/hello \
+  --port 8080 \
+  --tag maintenance \
+  --no-traffic
+
+gcloud run services update-traffic gigboy \
+  --project <family-project> \
+  --region us-east1 \
+  --to-tags maintenance=100
 ```
 
-That prevents application writes because the Gigboy API is no longer serving traffic. Keep the previous application revision name for rollback.
+That prevents new application writes because the Gigboy API is no longer serving production traffic. It does **not** instantly drain requests already running on `$PREVIOUS_REVISION`. Before taking the final backup, wait until that revision has zero active instances/requests in Cloud Run metrics (metric `run.googleapis.com/container/containers`, state `active`) and no recent application request logs. Metrics can lag by a couple of minutes; allow an additional quiet minute after they reach zero. Do not treat completion of `update-traffic` alone as proof that in-flight uploads or writes have finished.
 
 Then repeat the migration against the production `main` branch:
 
