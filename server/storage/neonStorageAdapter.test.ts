@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { Readable } from 'node:stream';
 import { text } from 'node:stream/consumers';
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sendMock = vi.hoisted(() => vi.fn());
@@ -18,8 +19,12 @@ vi.mock('@aws-sdk/client-s3', async (importOriginal) => {
 
 const { neonStorageAdapter: storage } = await import('./neonStorageAdapter.js');
 
+function commandOf(call: number): unknown {
+  return sendMock.mock.calls[call][0];
+}
+
 function inputOf(call: number): Record<string, unknown> {
-  return (sendMock.mock.calls[call][0] as { input: Record<string, unknown> }).input;
+  return (commandOf(call) as { input: Record<string, unknown> }).input;
 }
 
 describe('neon storage adapter', () => {
@@ -51,6 +56,7 @@ describe('neon storage adapter', () => {
       forcePathStyle: true,
       credentials: { accessKeyId: 'access-key', secretAccessKey: 'secret-key' },
     }));
+    expect(commandOf(0)).toBeInstanceOf(PutObjectCommand);
     expect(inputOf(0)).toMatchObject({
       Bucket: 'gigboy-attachments',
       Key: 'song/one.pdf',
@@ -62,6 +68,7 @@ describe('neon storage adapter', () => {
   it('reads metadata without downloading content', async () => {
     sendMock.mockResolvedValue({ ContentType: 'audio/wav', ContentLength: 10 });
     await expect(storage.stat('song/take.wav')).resolves.toEqual({ contentType: 'audio/wav', sizeBytes: 10 });
+    expect(commandOf(0)).toBeInstanceOf(HeadObjectCommand);
     expect(inputOf(0)).toMatchObject({ Bucket: 'gigboy-attachments', Key: 'song/take.wav' });
   });
 
@@ -69,6 +76,7 @@ describe('neon storage adapter', () => {
     sendMock.mockResolvedValue({ Body: Readable.from(['0123456789']), ContentType: 'audio/wav', ContentLength: 10 });
     const file = await storage.read('song/take.wav');
 
+    expect(commandOf(0)).toBeInstanceOf(GetObjectCommand);
     expect(inputOf(0)).not.toHaveProperty('Range');
     expect(file).toMatchObject({ contentType: 'audio/wav', sizeBytes: 10 });
     expect(await text(file!.stream)).toBe('0123456789');
@@ -83,6 +91,7 @@ describe('neon storage adapter', () => {
     });
     const file = await storage.read('song/take.wav', { start: 2, end: 4 });
 
+    expect(commandOf(0)).toBeInstanceOf(GetObjectCommand);
     expect(inputOf(0)).toMatchObject({ Range: 'bytes=2-4' });
     expect(file).toMatchObject({ sizeBytes: 10 });
     expect(await text(file!.stream)).toBe('234');
@@ -93,6 +102,8 @@ describe('neon storage adapter', () => {
     sendMock.mockRejectedValue(missing);
     expect(await storage.read('missing.pdf')).toBeNull();
     await expect(storage.delete('missing.pdf')).resolves.toBeUndefined();
+    expect(commandOf(0)).toBeInstanceOf(GetObjectCommand);
+    expect(commandOf(1)).toBeInstanceOf(DeleteObjectCommand);
   });
 
   it('rejects keys that could reshape the object path', async () => {
