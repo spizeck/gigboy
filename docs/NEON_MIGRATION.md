@@ -21,14 +21,14 @@ Neon Object Storage is public beta. Before provisioning, re-check the current Ne
 
 Use a dedicated Neon project. Do not share another application's project or database.
 
-1. Check the Supabase PostgreSQL major version:
+1. Check and record the Supabase PostgreSQL major version:
 
    ```bash
    psql "$SOURCE_DATABASE_URL" -Atqc 'show server_version_num'
    ```
 
-   Create the Neon project with the same PostgreSQL major version when Neon offers it. PostgreSQL dumps are not a general downgrade mechanism.
-2. Create a project in `aws-us-east-1`, normally named `gigboy`, with scale-to-zero enabled and a small compute (0.25 CU is sufficient for validation and expected family use).
+   The verified destination project is PostgreSQL 18. PostgreSQL 18 client tools can dump older supported PostgreSQL servers and restore into PostgreSQL 18; this is an upgrade path, not a downgrade mechanism. Do not use older client tools or attempt to restore the Neon dump back into an older Supabase major without checking compatibility.
+2. Create a project in `aws-us-east-1`, normally named `gigboy-db`, with scale-to-zero enabled and a small compute (0.25 CU is sufficient for validation and expected family use). The verified project is `round-cell-98205545`.
 3. On the production `main` branch, create a **private** bucket named `gigboy-attachments`. Do not use `public_read`; Gigboy's Express server is the authorization layer.
 4. Create a Neon credential on `main` with both `storage:read` and `storage:write`. Store its access key and secret key only in Secret Manager or the operator's secret store. Credentials are branch-scoped but valid for descendant branches.
 5. Record the production branch values:
@@ -46,6 +46,39 @@ Use a dedicated Neon project. Do not share another application's project or data
    Both should use TLS parameters supplied by Neon (normally `sslmode=require`, optionally `channel_binding=require` when the client supports it). Migrations use the direct URL because the migration advisory lock is session-scoped.
 7. Create an empty validation branch, normally `migration-validation`, as a child of the empty production branch before any final copy. Because Neon storage branches with the database, record the validation branch's own `NEON_STORAGE_ENDPOINT` for validation commands. A credential created on `main` is valid on this descendant branch. This branch is only for automated migration rehearsal/reconciliation: once production data is copied into it, do not use it for interactive tests, local development or repeated application experimentation.
 8. For application behavior checks, create a separate acceptance branch, normally `acceptance-validation`, as a child of the same empty production branch before the final copy. Run Gigboy's migrations there and create only synthetic users, bands, songs, recordings and attachments. Do not copy production data into this branch.
+
+## Verified live Neon baseline
+
+Audited on 2027-01-02 against the dedicated `gigboy-db` project (`round-cell-98205545`):
+
+| Setting | Verified baseline |
+|---|---|
+| Ownership/isolation | Dedicated Vercel-managed Neon organization project; no unrelated application tables or buckets. Neon-created `neon_auth` tables were present only because the Marketplace integration auto-provisioned Neon Auth. |
+| Region/version | `aws-us-east-1`, PostgreSQL 18, aligned with Cloud Run `us-east1`; Gigboy schema initialization and synthetic application validation passed on this version. |
+| Production branch | Sole permanent branch: default/primary `main` (`br-royal-grass-bmsw8asl`), now protected. |
+| Compute | Main endpoint and project defaults for future endpoints: 0.25 CU minimum, 0.25 CU maximum, suspend after 300 seconds. |
+| Connections | Pooled `-pooler` runtime URL and direct non-pooled migration URL both require TLS. Runtime uses pooled; Drizzle migrations, dumps and restores use direct. |
+| Object Storage | Enabled on `main`; private bucket `gigboy-attachments`; path-style S3 endpoint in `us-east-1`. The Cloud Run credential is branch-scoped with `storage:read` + `storage:write`, the minimum needed by the adapter. |
+| Application services | Neon Auth disabled after audit because Gigboy uses its existing Express authentication. Neon Data API and Realtime are disabled. Neon Functions are unused. Marketplace provisioning exposes an AI Gateway endpoint even though Gigboy does not use it; no application configuration or repository credential uses it. |
+| Network restrictions | IP Allow is not available on the Launch plan. TLS, server-side credentials, private buckets and Express authorization are the control plane; do not add VPC/NAT infrastructure for this low-use app. |
+| Vercel integration | The Neon Marketplace installation has no connected Vercel projects, so it cannot inject environment variables or create preview branches/deployments for Gigboy. Do not connect Gigboy to Vercel; Cloud Run remains the deployment platform. |
+| Backup posture | Instant restore history is 24 hours. No automatic snapshot schedule is configured yet because enabling one adds paid snapshot storage; decide that explicitly below. |
+| Spending controls | No organization spending limit is configured. Because the organization is shared with unrelated projects, do not set a low org-wide suspension limit without an owner decision. |
+
+The audit corrected three non-destructive settings: future endpoint defaults now match 0.25/0.25 CU with five-minute suspension, `main` is protected, and unused Neon Auth is disabled without deleting its empty auto-created schema. The production `main` database still contains only the initialized empty Gigboy schema (28 public tables and 30 Drizzle migration rows), and the production bucket is empty.
+
+Neon also lists auto-created default/Marketplace object-storage and AI Gateway credentials beside the intended `gigboy-cloud-run` credential. They have not been used by Gigboy. Do not copy them into deployment configuration; revoking integration-managed credentials is deferred to owner review because Vercel may expect or recreate them.
+
+## Branch and future schema-change workflow
+
+Keep this proportionate: `main` is the only permanent Neon branch. Do not maintain permanent preview branches, always-running development databases or Vercel preview deployments for Gigboy.
+
+1. Ordinary development uses local Docker Compose PostgreSQL and synthetic data.
+2. Use a temporary Neon branch only when a change genuinely needs managed-Neon behavior or a final migration rehearsal. Create it as a short-lived child of `main` with 0.25/0.25 CU and a five-minute suspend timeout; set an expiry when the control plane supports it.
+3. Use synthetic acceptance branches for interactive testing. Use a migration-validation branch only for the approved backup/restore reconciliation path; once production data is copied there for the authorized migration rehearsal, do not use it interactively or connect it to local development.
+4. Test the reviewed Drizzle migration on the temporary branch first. The application start path already runs migrations with the direct URL and the migration advisory lock; do not use `drizzle-kit push` or edit already-applied migration files.
+5. After the change is accepted and production verification is complete, delete temporary branches, tagged validation Cloud Run revisions and validation-only Secret Manager secrets. Do not delete migration backups, reconciliation manifests, production secrets or the production branch needed for rollback.
+6. Before risky future production schema changes, take the normal application-schema backup in this runbook. If longer point-in-time coverage or scheduled snapshots are desired, Chad must explicitly approve the small additional paid storage cost.
 
 ## Required Secret Manager values
 
@@ -98,7 +131,7 @@ export NEON_STORAGE_SECRET_ACCESS_KEY='<secret>'
 export NEON_STORAGE_BUCKET='gigboy-attachments'
 ```
 
-The migration scripts never print these values. `scripts/migrate-postgres-to-neon.sh` needs PostgreSQL client tools at least as new as the source server and matching the target major. If local tools are too old and Docker is available it uses `postgres:16-alpine`; override with `PG_CLIENT_IMAGE=postgres:<major>-alpine` when needed.
+The migration scripts never print these values. For the forward migration, `scripts/migrate-postgres-to-neon.sh` uses PostgreSQL 18 client tools because they can dump older supported Supabase servers and match the PostgreSQL 18 Neon target. If local tools are too old and Docker is available it uses `postgres:18-alpine`; override with `PG_CLIENT_IMAGE=postgres:<major>-alpine` only if the target project is recreated on a newer major. The reverse rollback path has the separately validated older-target fallback documented below.
 
 ## Validation migration into the separate Neon branch
 
@@ -303,6 +336,8 @@ Do not silently discard Neon writes. Rollback becomes another write-stopped migr
    ```
 
    This destroys only the application-owned `public` and `drizzle` schemas in the Supabase project. It does not touch Supabase Auth service schemas, Storage service tables, roles or secrets. Because the dump is a full application snapshot, post-cutover database rows and relationships are carried back.
+
+   PostgreSQL does not generally promise downgrade restores. For Gigboy's simple schema, the migration helper has a narrow filtered-SQL fallback for a PostgreSQL 18 Neon dump being restored to an older Supabase target; it was rehearsed from PostgreSQL 18 to PostgreSQL 16 with 28 public tables and 30 migration-journal rows. Before final cutover, still record the actual Supabase major and repeat this reverse rehearsal in disposable databases if it is not PostgreSQL 16.
 6. Verify database equality with `SOURCE_DATABASE_URL` set to Neon and `TARGET_DATABASE_URL` set to Supabase:
 
    ```bash
@@ -314,9 +349,9 @@ Do not silently discard Neon writes. Rollback becomes another write-stopped migr
 
 ## Cost posture
 
-Verify current Neon pricing before approval; the public beta and plan terms can change. At the time this runbook was written, Neon's documentation states that Launch has **no minimum monthly fee**, compute is $0.106/CU-hour, Postgres storage is $0.35/GB-month, object storage is $0.023/GB-month, public network transfer includes 500 GB/project/month then $0.09/GB, and instant restore history can cost $0.20/GB-month depending on retention. Free includes 100 CU-hours, 1 GB Postgres storage, 5 GB egress and 5 GB object storage per project, but account/project eligibility and branch limits must be checked in the actual Neon organization.
+Verify current Neon pricing before approval; the public beta and plan terms can change. At the time this runbook was written, Neon's documentation states that Launch has **no monthly minimum or per-project fee**, compute is $0.106/CU-hour, Postgres storage is $0.35/GB-month, object storage is $0.023/GB-month, scheduled/manual snapshot storage is $0.09/GB-month, instant-restore history on root branches is $0.20/GB-month, and public network transfer includes 500 GB/project/month then $0.09/GB. Invoices under $0.50 are not collected. Launch includes 10 branches per project; additional long-lived branches are $1.50/branch-month, which is another reason validation branches must stay temporary.
 
-For a small family library with 0.25 CU scale-to-zero, occasional practice usage, under 1 GB Postgres data and under 5 GB objects, the intended Neon cost is normally near zero to a few dollars per month on usage-based billing, with no fixed subscription. Compute cost dominates if the database stays awake: one always-active 0.25 CU compute is about 180 CU-hours/month, or about $19/month at the documented Launch rate before storage, so scale-to-zero must remain enabled. Cloud Run costs are unchanged.
+For a small family library with 0.25 CU scale-to-zero, occasional practice usage, under 1 GB Postgres data and under 5 GB objects, the intended Neon cost is normally near zero to a few dollars per month on usage-based billing, with no fixed subscription. Each isolated wake can cost only fractions of a cent, but compute dominates if the database stays awake: one always-active 0.25 CU compute is about 180 CU-hours/month, or about $19/month at the documented Launch rate before storage, so scale-to-zero must remain enabled. Optional weekly snapshots at the current small schema size would be pennies per month; their cost scales with data retained. Cloud Run costs are unchanged.
 
 ## Post-cutover Supabase cleanup
 

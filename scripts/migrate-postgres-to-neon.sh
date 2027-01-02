@@ -13,9 +13,10 @@
 # The backup contains only the application-owned public schema plus Drizzle's migration journal
 # schema. Supabase service schemas, roles, secrets, Storage tables and Auth data are excluded.
 #
-# Use a PostgreSQL client at least as new as the source server and matching the Neon target major.
-# If the local pg_dump is too old and Docker is available, postgres:16-alpine is used as the client
-# image; override with PG_CLIENT_IMAGE when the production server uses another PostgreSQL major.
+# Use PostgreSQL 18+ client tools: pg_dump 18 can read the older Supabase server and pg_restore 18
+# matches the Neon PostgreSQL 18 target. If the local pg_dump is too old and Docker is available,
+# postgres:18-alpine is used as the client image; override with PG_CLIENT_IMAGE only when the
+# target Neon project uses a newer PostgreSQL major.
 set -euo pipefail
 
 usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-1}"; }
@@ -74,18 +75,18 @@ pg_client_mode() {
     return
   fi
   major=$(pg_client_major)
-  if [[ -n "$major" && "$major" -ge 16 ]]; then
+  if [[ -n "$major" && "$major" -ge 18 ]]; then
     echo local
   elif command -v docker >/dev/null 2>&1; then
     echo docker
   else
-    echo "Install PostgreSQL 16+ client tools or Docker before running this migration helper." >&2
+    echo "Install PostgreSQL 18+ client tools or Docker before running this migration helper." >&2
     exit 1
   fi
 }
 
 PG_CLIENT_MODE=$(pg_client_mode)
-PG_CLIENT_IMAGE=${PG_CLIENT_IMAGE:-postgres:16-alpine}
+PG_CLIENT_IMAGE=${PG_CLIENT_IMAGE:-postgres:18-alpine}
 
 append_docker_mount() {
   local input=$1 target existing
@@ -191,15 +192,39 @@ restore() {
     -e '/^[0-9][0-9]*; [0-9][0-9]* [0-9][0-9]* SCHEMA - drizzle /d' \
     > "$restore_list"
   in_pg_env "$TARGET_DATABASE_URL" psql -v ON_ERROR_STOP=1 -c 'create schema if not exists drizzle'
-  in_pg_env "$TARGET_DATABASE_URL" pg_restore \
-    --exit-on-error \
-    --use-list "$restore_list" \
-    --no-owner \
-    --no-privileges \
-    --dbname "$(python3 -c 'import sys, urllib.parse; print(urllib.parse.urlparse(sys.stdin.read().strip()).path.lstrip("/"))' <<< "$TARGET_DATABASE_URL")" \
-    "$dump"
+  target_major=$(in_pg_env "$TARGET_DATABASE_URL" psql -Atqc "select split_part(current_setting('server_version'), '.', 1)::int")
+  if [[ "$target_major" -lt 18 ]]; then
+    # PostgreSQL does not promise downgrade restores. Gigboy's reverse rollback target may be an
+    # older Supabase major, while pg_dump 18 emits settings such as transaction_timeout that older
+    # servers reject before applying anything. Convert the reviewed archive entries to SQL and
+    # remove those forward-only SET lines. This narrow fallback is validated for Gigboy's simple
+    # schema; it is not a general PostgreSQL downgrade mechanism.
+    sql_dir=$(mktemp -d /tmp/gigboy-sql-restore.XXXXXX)
+    pg_tool pg_restore \
+      --use-list "$restore_list" \
+      --no-owner \
+      --no-privileges \
+      --file "$sql_dir/restore.sql" \
+      "$dump"
+    sed -i '/^SET transaction_timeout = 0;$/d' "$sql_dir/restore.sql"
+    if in_pg_env "$TARGET_DATABASE_URL" psql -v ON_ERROR_STOP=1 -f "$sql_dir/restore.sql"; then
+      rm -rf "$sql_dir"
+    else
+      status=$?
+      rm -rf "$sql_dir"
+      exit "$status"
+    fi
+  else
+    in_pg_env "$TARGET_DATABASE_URL" pg_restore \
+      --exit-on-error \
+      --use-list "$restore_list" \
+      --no-owner \
+      --no-privileges \
+      --dbname "$(python3 -c 'import sys, urllib.parse; print(urllib.parse.urlparse(sys.stdin.read().strip()).path.lstrip("/"))' <<< "$TARGET_DATABASE_URL")" \
+      "$dump"
+  fi
   rm -f "$restore_list"
-  echo "Restored $dump into the Neon target."
+  echo "Restored $dump into the target database."
 }
 
 case "${1:-}" in

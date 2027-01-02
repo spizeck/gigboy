@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Keeps production deployments on the latest revision while preserving deliberate no-traffic
-# validation deployments. Cloud Build passes _REVISION_TAG only for validation builds.
+# Routes production deployments to the exact revision built by this Cloud Build run while
+# preserving deliberate no-traffic validation deployments. Cloud Build passes _REVISION_TAG only for validation builds.
 set -euo pipefail
 
 : "${_REGION:?}"

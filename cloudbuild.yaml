@@ -38,8 +38,8 @@ steps:
       - _NEON_STORAGE_SECRET_KEY_SECRET=${_NEON_STORAGE_SECRET_KEY_SECRET}
 
   # A manual rollback can pin traffic to a named revision; without this, Cloud Run preserves
-  # that routing pattern on later deployments. Send production traffic back to the new latest revision,
-  # except for deliberately tagged no-traffic validation deployments.
+  # that routing pattern on later deployments. Send production traffic back to the exact revision
+  # produced by this build, except for deliberately tagged no-traffic validation deployments.
   - name: gcr.io/cloud-builders/gcloud
     entrypoint: bash
     args:
