@@ -1,6 +1,6 @@
 # Cloud Run deployment for the family Gigboy fork
 
-Gigboy remains a portable Docker application. Cloud Run only runs the existing container; application code has no dependency on Google Cloud client libraries. Supabase provides PostgreSQL and private object storage.
+Gigboy remains a portable Docker application. Cloud Run only runs the existing container; application code has no dependency on Google Cloud client libraries. Supabase currently provides PostgreSQL and private object storage; the approved Neon migration path is documented in [NEON_MIGRATION.md](NEON_MIGRATION.md).
 
 ## Architecture
 
@@ -8,8 +8,8 @@ Gigboy remains a portable Docker application. Cloud Run only runs the existing c
 |---|---|
 | Application | Existing React/Vite PWA served by the existing Express server |
 | Runtime | One Cloud Run service, scale-to-zero, maximum one instance |
-| Database | Dedicated Supabase PostgreSQL project, shared pooler session mode |
-| Files | Dedicated private Supabase Storage bucket |
+| Database | Dedicated Supabase PostgreSQL project, shared pooler session mode (Neon PostgreSQL after the approved migration) |
+| Files | Dedicated private Supabase Storage bucket (private Neon Object Storage after the approved migration) |
 | Secrets | Google Cloud Secret Manager |
 | Build/deploy | GitHub-connected native Cloud Build trigger using `cloudbuild.yaml` |
 | Local/self-host | Existing Docker Compose, PostgreSQL container and local filesystem storage |
@@ -34,6 +34,8 @@ Use an isolated family GCP project. Do not reuse business application projects.
   - `gigboy-session-secret`
   - `gigboy-supabase-service-role-key`
   - `gigboy-admin-password`
+
+For the approved Neon cutover, add `gigboy-neon-database-url`, `gigboy-neon-database-direct-url`, `gigboy-neon-storage-access-key-id` and `gigboy-neon-storage-secret-access-key` without removing the Supabase secrets. The deployment configuration selects providers through Cloud Build substitutions and defaults to Supabase until cutover.
 
 The runtime service account receives `roles/secretmanager.secretAccessor` only on those exact secrets. It needs no broad project role. The build service account needs enough project-scoped permission to build images and deploy Cloud Run; `scripts/deploy-cloud-run.sh` grants the minimal commissioning roles described there.
 
@@ -110,6 +112,10 @@ A 200 JSON response proves the container is serving. Then verify in a browser wi
 5. Upload or record a short synthetic audio file; verify playback and seeking.
 6. Reload after a revision restart and verify the records and files persist.
 7. Confirm an unauthenticated browser cannot download the attachment or recording URL.
+
+## Neon migration
+
+The provider-aware deployment path is safe to merge before cutover because `cloudbuild.yaml` defaults `_DATABASE_BACKEND` and `_STORAGE_PROVIDER` to `supabase`. The production trigger keeps the existing Supabase behavior until Chad deliberately changes those substitutions. See [NEON_MIGRATION.md](NEON_MIGRATION.md) for provisioning, validation, backup, write-stopped final copy, rollback and post-cutover Supabase pause instructions.
 
 ## Rollback and recovery
 

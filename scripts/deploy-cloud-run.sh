@@ -2,10 +2,30 @@
 set -euo pipefail
 
 : "${GCP_PROJECT_ID:?Set GCP_PROJECT_ID to the approved family GCP project}"
-: "${SUPABASE_URL:?Set SUPABASE_URL for the dedicated Gigboy Supabase project}"
-: "${SUPABASE_STORAGE_BUCKET:?Set SUPABASE_STORAGE_BUCKET to the private bucket name}"
 : "${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN to the Cloud Run service URL (or planned custom domain)}"
 : "${ADMIN_EMAIL:?Set ADMIN_EMAIL for the initial administrator bootstrap}"
+
+STORAGE_PROVIDER="${STORAGE_PROVIDER:-supabase}"
+DATABASE_BACKEND="${DATABASE_BACKEND:-supabase}"
+NEON_STORAGE_REGION="${NEON_STORAGE_REGION:-us-east-1}"
+NEON_STORAGE_BUCKET="${NEON_STORAGE_BUCKET:-gigboy-attachments}"
+
+case "$DATABASE_BACKEND" in
+  supabase) ;;
+  neon) ;;
+  *) echo "DATABASE_BACKEND must be supabase or neon" >&2; exit 1 ;;
+esac
+
+case "$STORAGE_PROVIDER" in
+  supabase)
+    : "${SUPABASE_URL:?Set SUPABASE_URL for the dedicated Gigboy Supabase project}"
+    : "${SUPABASE_STORAGE_BUCKET:?Set SUPABASE_STORAGE_BUCKET to the private bucket name}"
+    ;;
+  neon)
+    : "${NEON_STORAGE_ENDPOINT:?Set NEON_STORAGE_ENDPOINT to the Neon branch S3 endpoint}"
+    ;;
+  *) echo "STORAGE_PROVIDER must be supabase or neon" >&2; exit 1 ;;
+esac
 
 REGION="${GCP_REGION:-us-east1}"
 SERVICE_NAME="${CLOUD_RUN_SERVICE_NAME:-gigboy}"
@@ -15,13 +35,23 @@ BUILD_SERVICE_ACCOUNT="${BUILD_SERVICE_ACCOUNT:-gigboy-builder}"
 RUNTIME_SERVICE_ACCOUNT_EMAIL="${RUNTIME_SERVICE_ACCOUNT}@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
 BUILD_SERVICE_ACCOUNT_EMAIL="${BUILD_SERVICE_ACCOUNT}@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
 SECRETS=(
-  gigboy-database-url
   gigboy-session-secret
-  gigboy-supabase-service-role-key
   gigboy-admin-password
 )
 
-printf 'Using project %s in %s\n' "$GCP_PROJECT_ID" "$REGION"
+if [[ "$DATABASE_BACKEND" == supabase ]]; then
+  SECRETS+=(gigboy-database-url)
+else
+  SECRETS+=(gigboy-neon-database-url gigboy-neon-database-direct-url)
+fi
+
+if [[ "$STORAGE_PROVIDER" == supabase ]]; then
+  SECRETS+=(gigboy-supabase-service-role-key)
+else
+  SECRETS+=(gigboy-neon-storage-access-key-id gigboy-neon-storage-secret-access-key)
+fi
+
+printf 'Using project %s in %s (database=%s, storage=%s)\n' "$GCP_PROJECT_ID" "$REGION" "$DATABASE_BACKEND" "$STORAGE_PROVIDER"
 
 gcloud services enable \
   artifactregistry.googleapis.com \
@@ -96,12 +126,19 @@ gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SERVICE_ACCOUNT_EMA
   --member "serviceAccount:${BUILD_SERVICE_ACCOUNT_EMAIL}" \
   --role roles/iam.serviceAccountUser >/dev/null
 
+substitutions="_REGION=${REGION},_SERVICE_NAME=${SERVICE_NAME},_ARTIFACT_REPOSITORY=${ARTIFACT_REPOSITORY},_RUNTIME_SERVICE_ACCOUNT=${RUNTIME_SERVICE_ACCOUNT},_PUBLIC_ORIGIN=${PUBLIC_ORIGIN},_ADMIN_EMAIL=${ADMIN_EMAIL},_STORAGE_PROVIDER=${STORAGE_PROVIDER},_DATABASE_BACKEND=${DATABASE_BACKEND}"
+if [[ "$STORAGE_PROVIDER" == supabase ]]; then
+  substitutions+=",_SUPABASE_URL=${SUPABASE_URL},_SUPABASE_STORAGE_BUCKET=${SUPABASE_STORAGE_BUCKET}"
+else
+  substitutions+=",_NEON_STORAGE_ENDPOINT=${NEON_STORAGE_ENDPOINT},_NEON_STORAGE_REGION=${NEON_STORAGE_REGION},_NEON_STORAGE_BUCKET=${NEON_STORAGE_BUCKET}"
+fi
+
 gcloud builds submit \
   --project "$GCP_PROJECT_ID" \
   --region "$REGION" \
   --config cloudbuild.yaml \
   --service-account "projects/${GCP_PROJECT_ID}/serviceAccounts/${BUILD_SERVICE_ACCOUNT_EMAIL}" \
-  --substitutions "_REGION=${REGION},_SERVICE_NAME=${SERVICE_NAME},_ARTIFACT_REPOSITORY=${ARTIFACT_REPOSITORY},_RUNTIME_SERVICE_ACCOUNT=${RUNTIME_SERVICE_ACCOUNT},_SUPABASE_URL=${SUPABASE_URL},_SUPABASE_STORAGE_BUCKET=${SUPABASE_STORAGE_BUCKET},_PUBLIC_ORIGIN=${PUBLIC_ORIGIN},_ADMIN_EMAIL=${ADMIN_EMAIL}" \
+  --substitutions "$substitutions" \
   .
 
 gcloud run services describe "$SERVICE_NAME" \

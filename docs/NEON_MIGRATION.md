@@ -1,0 +1,263 @@
+# Neon migration runbook
+
+This runbook is the owner-approved operational procedure for moving the family Cloud Run deployment from Supabase PostgreSQL + Supabase Storage to Neon PostgreSQL + Neon Object Storage. Do not run the production cutover merely because this file exists; each production step requires Chad's explicit approval.
+
+The migration is deliberately not a synchronization service. Supabase remains intact and authoritative until the final write-stopped cutover. Neon is validated as a separate destination first.
+
+## Target architecture
+
+| Component | After cutover |
+|---|---|
+| Application | Existing React/Vite PWA and Express server, unchanged |
+| Runtime | Existing Cloud Run service, scale-to-zero, maximum one instance |
+| Database | Dedicated Neon project, pooled runtime connection plus direct migration connection |
+| Files | Dedicated private Neon Object Storage bucket on the production branch |
+| Secrets | Existing Google Secret Manager, with separate Neon secrets |
+| Build/deploy | Existing `cloudbuild.yaml` and Cloud Build trigger |
+
+Neon Object Storage is public beta. Before provisioning, re-check the current Neon documentation. At the time this runbook was written it is available in `aws-us-east-1`, `aws-us-east-2`, `aws-eu-central-1` and `aws-ap-southeast-1`. Use `aws-us-east-1` for the current Cloud Run `us-east1` deployment unless the service region changes.
+
+## Provision the Neon destination
+
+Use a dedicated Neon project. Do not share another application's project or database.
+
+1. Check the Supabase PostgreSQL major version:
+
+   ```bash
+   psql "$SOURCE_DATABASE_URL" -Atqc 'show server_version_num'
+   ```
+
+   Create the Neon project with the same PostgreSQL major version when Neon offers it. PostgreSQL dumps are not a general downgrade mechanism.
+2. Create a project in `aws-us-east-1`, normally named `gigboy`, with scale-to-zero enabled and a small compute (0.25 CU is sufficient for validation and expected family use).
+3. On the production `main` branch, create a **private** bucket named `gigboy-attachments`. Do not use `public_read`; Gigboy's Express server is the authorization layer.
+4. Create a Neon credential on `main` with both `storage:read` and `storage:write`. Store its access key and secret key only in Secret Manager or the operator's secret store. Credentials are branch-scoped but valid for descendant branches.
+5. Record the production branch values:
+
+   ```text
+   NEON_STORAGE_ENDPOINT=https://<main-branch-id>.storage...
+   NEON_STORAGE_REGION=us-east-1
+   NEON_STORAGE_BUCKET=gigboy-attachments
+   ```
+
+6. Record both database URLs for the production branch:
+   - pooled runtime URL: hostname contains `-pooler`; goes in `gigboy-neon-database-url`
+   - direct/non-pooled URL: same endpoint without `-pooler`; goes in `gigboy-neon-database-direct-url`
+
+   Both should use TLS parameters supplied by Neon (normally `sslmode=require`, optionally `channel_binding=require` when the client supports it). Migrations use the direct URL because the migration advisory lock is session-scoped.
+7. Create an empty validation branch, normally `migration-validation`, as a child of the empty production branch before any final copy. Because Neon storage branches with the database, record the validation branch's own `NEON_STORAGE_ENDPOINT` for validation commands. A credential created on `main` is valid on this descendant branch.
+
+## Required Secret Manager values
+
+Create these alongside the existing Supabase secrets; do not overwrite the Supabase secrets until rollback is no longer needed:
+
+- `gigboy-neon-database-url`: production-branch pooled Neon URL
+- `gigboy-neon-database-direct-url`: production-branch direct Neon URL
+- `gigboy-neon-storage-access-key-id`: Neon credential token/access key
+- `gigboy-neon-storage-secret-access-key`: Neon credential secret
+
+The existing `gigboy-database-url` and `gigboy-supabase-service-role-key` must remain unchanged for rollback.
+
+## Operator environment
+
+Use a shell or secret injection method that does not write values to the repository. Example variable names:
+
+```bash
+# Supabase source database; use the direct/session PostgreSQL URL, not a transaction pooler.
+export SOURCE_DATABASE_URL='postgresql://...supabase...?sslmode=require'
+
+# Supabase Storage source.
+export SUPABASE_URL='https://<project-ref>.supabase.co'
+export SUPABASE_SERVICE_ROLE_KEY='<service-role-key>'
+export SUPABASE_STORAGE_BUCKET='gigboy-attachments'
+
+# Neon destination for the current phase: validation branch or production main branch.
+export TARGET_DATABASE_URL='postgresql://...neon-direct...?sslmode=require'
+export NEON_STORAGE_ENDPOINT='https://<branch-specific-endpoint>'
+export NEON_STORAGE_REGION='us-east-1'
+export NEON_STORAGE_ACCESS_KEY_ID='<token-id>'
+export NEON_STORAGE_SECRET_ACCESS_KEY='<secret>'
+export NEON_STORAGE_BUCKET='gigboy-attachments'
+```
+
+The migration scripts never print these values. `scripts/migrate-postgres-to-neon.sh` needs PostgreSQL client tools at least as new as the source server and matching the target major. If local tools are too old and Docker is available it uses `postgres:16-alpine`; override with `PG_CLIENT_IMAGE=postgres:<major>-alpine` when needed.
+
+## Validation migration into the separate Neon branch
+
+Run this before scheduling production cutover. Use a local output directory outside the repository or the default ignored `backups/neon-migration` directory.
+
+1. Take the application-schema backup. This includes `public` plus the `drizzle` migration journal and excludes Supabase Auth, Storage internals, service schemas, roles and secrets:
+
+   ```bash
+   scripts/migrate-postgres-to-neon.sh backup backups/neon-migration
+   sha256sum -c backups/neon-migration/gigboy-app-*.dump.sha256
+   ```
+
+   Keep the newest `.dump`, `.sha256` and `.manifest.txt` together in the operator's backup location.
+2. Restore into the empty validation branch:
+
+   ```bash
+   export TARGET_DATABASE_URL='<validation-branch-direct-url>'
+   scripts/migrate-postgres-to-neon.sh restore backups/neon-migration/gigboy-app-<timestamp>.dump
+   ```
+
+   The restore refuses a target that already has application tables. For an approved retry, reset only the disposable validation target:
+
+   ```bash
+   RESET_TARGET_CONFIRM=yes scripts/migrate-postgres-to-neon.sh reset-target
+   ```
+
+   Never use `reset-target` against production data outside an approved rollback/cutover window.
+3. Inventory, copy and verify storage with the validation branch endpoint:
+
+   ```bash
+   export NEON_STORAGE_ENDPOINT='<validation-branch-storage-endpoint>'
+   node scripts/migrate-storage-to-neon.mjs inventory backups/neon-migration
+   node scripts/migrate-storage-to-neon.mjs copy backups/neon-migration
+   node scripts/migrate-storage-to-neon.mjs verify backups/neon-migration
+   ```
+
+   `copy` is resumable/idempotent. `verify` checks destination object count, exact keys, sizes, SHA-256 checksums, content types and copied metadata. When database URLs are present it also compares public table names/row counts, Drizzle migration hashes and storage keys referenced by recordings, attachments, press-kit images, band logos and trash payloads. Results are written to `verification-summary.json`.
+4. Validate the application against the validation branch before cutover. Preferred: deploy the candidate image as a **no-traffic tagged Cloud Run revision** using the Neon validation database/storage configuration, then test through that revision URL. A no-traffic revision does not move production users off Supabase. Do not use real family data beyond what was already migrated for this approved validation.
+5. Application acceptance checks:
+   - existing test user can sign in;
+   - band editor/viewer permissions still behave correctly;
+   - songs, setlists, hand notes and historical revisions are present;
+   - recording playback works and HTTP range seeking jumps forward/back;
+   - PDF/image/recording upload, download and deletion work;
+   - offline/PWA startup and cached behavior still work;
+   - an unauthenticated or unauthorized user cannot download a private object URL through the app;
+   - anonymous direct access to the Neon S3 object URL is denied;
+   - records/files persist after forcing a new Cloud Run revision/instance.
+
+## Final production cutover
+
+Schedule a short maintenance window. The application has no maintenance-mode feature, so enforce the write stop by moving Cloud Run traffic to a non-application placeholder revision before the final copy:
+
+```bash
+gcloud run deploy gigboy \
+  --project <family-project> \
+  --region us-east1 \
+  --image us-docker.pkg.dev/cloudrun/container/hello
+```
+
+That prevents application writes because the Gigboy API is no longer serving traffic. Keep the previous application revision name for rollback.
+
+Then repeat the migration against the production `main` branch:
+
+```bash
+# Final recoverable backup, after writes are stopped.
+scripts/migrate-postgres-to-neon.sh backup backups/neon-final
+
+# Restore into empty production main.
+export TARGET_DATABASE_URL='<production-main-direct-url>'
+scripts/migrate-postgres-to-neon.sh restore backups/neon-final/gigboy-app-<timestamp>.dump
+
+# Final object copy and reconciliation using the production main storage endpoint.
+export NEON_STORAGE_ENDPOINT='<production-main-storage-endpoint>'
+node scripts/migrate-storage-to-neon.mjs inventory backups/neon-final
+node scripts/migrate-storage-to-neon.mjs copy backups/neon-final
+node scripts/migrate-storage-to-neon.mjs verify backups/neon-final
+```
+
+Do not cut over if verification reports any mismatch. Investigate, correct the copy, rerun the relevant command and verify again. Because writes are stopped, repeated inventory/copy/verify cycles are safe and idempotent.
+
+### Deploy the Neon configuration
+
+The repository's Cloud Build defaults intentionally remain Supabase-backed. For the deliberate cutover, update the production Cloud Build trigger substitutions to:
+
+```text
+_DATABASE_BACKEND=neon
+_STORAGE_PROVIDER=neon
+_NEON_STORAGE_ENDPOINT=<production-main-storage-endpoint>
+_NEON_STORAGE_REGION=us-east-1
+_NEON_STORAGE_BUCKET=gigboy-attachments
+```
+
+(Use the AWS-style region exactly, normally `us-east-1`; do not paste the GCP region `us-east1`.) Keep the existing non-provider substitutions unchanged. Trigger the approved production build/deploy, or run the owner-approved manual deployment:
+
+```bash
+export GCP_PROJECT_ID=<family-project>
+export GCP_REGION=us-east1
+export PUBLIC_ORIGIN=https://<canonical-origin>
+export ADMIN_EMAIL=<initial-admin-email>
+export DATABASE_BACKEND=neon
+export STORAGE_PROVIDER=neon
+export NEON_STORAGE_ENDPOINT='<production-main-storage-endpoint>'
+export NEON_STORAGE_REGION=us-east-1
+export NEON_STORAGE_BUCKET=gigboy-attachments
+./scripts/deploy-cloud-run.sh
+```
+
+The deploy script preserves scale-to-zero, concurrency 20, maximum one instance, the runtime service account and automated `cloudbuild.yaml` deployment. It uses separate Neon secrets, so older Supabase revisions remain rollback-capable. When redeploying the Supabase configuration it explicitly removes Neon-only environment variables/secrets such as `DATABASE_MIGRATION_URL`; do not edit those flags out.
+
+Run the acceptance checks again on the production service. In particular force a new instance/revision restart and verify data/files persist.
+
+## Rollback
+
+### Before any post-cutover write
+
+If verification or acceptance fails before users write new data to Neon:
+
+1. Move traffic back to the previous Supabase application revision:
+
+   ```bash
+   gcloud run services update-traffic gigboy \
+     --project <family-project> \
+     --region us-east1 \
+     --to-revisions <previous-supabase-revision>=100
+   ```
+
+2. Verify Supabase sign-in and file access.
+3. Revert the Cloud Build trigger substitutions to `_DATABASE_BACKEND=supabase` and `_STORAGE_PROVIDER=supabase` before the next automated deployment.
+4. Leave the Neon project isolated for investigation or delete/reset it only after explicit owner approval.
+
+This is safe because Supabase was never written after the final backup and no Neon writes need to be preserved.
+
+### After post-cutover writes
+
+Do not silently discard Neon writes. Rollback becomes another write-stopped migration in the reverse direction:
+
+1. Move Cloud Run traffic back to the placeholder revision to stop application writes.
+2. Back up the current Neon database:
+
+   ```bash
+   export SOURCE_DATABASE_URL='<production-main-neon-direct-url>'
+   scripts/migrate-postgres-to-neon.sh backup backups/neon-rollback
+   ```
+
+3. Copy objects that currently exist in Neon back to Supabase and verify their checksums:
+
+   ```bash
+   node scripts/migrate-storage-to-neon.mjs copy-reverse backups/neon-rollback
+   node scripts/migrate-storage-to-neon.mjs verify-reverse backups/neon-rollback
+   ```
+
+   This is intentionally conservative: it restores/updates keys present in Neon but does not delete old Supabase objects that were deleted only in Neon. Those objects become unreferenced orphans after the database rollback; leave them in place until rollback is accepted, then clean them up manually if desired. This avoids irreversible file loss during an emergency rollback.
+4. Take a safety dump of the stale Supabase application schemas before overwriting them.
+5. Only inside the approved rollback window, reset Supabase's application schemas and restore the Neon dump:
+
+   ```bash
+   export TARGET_DATABASE_URL='<supabase-direct-or-session-url>'
+   RESET_TARGET_CONFIRM=yes scripts/migrate-postgres-to-neon.sh reset-target
+   scripts/migrate-postgres-to-neon.sh restore backups/neon-rollback/gigboy-app-<timestamp>.dump
+   ```
+
+   This destroys only the application-owned `public` and `drizzle` schemas in the Supabase project. It does not touch Supabase Auth service schemas, Storage service tables, roles or secrets. Because the dump is a full application snapshot, post-cutover database rows and relationships are carried back.
+6. Verify database equality with `SOURCE_DATABASE_URL` set to Neon and `TARGET_DATABASE_URL` set to Supabase:
+
+   ```bash
+   node scripts/migrate-storage-to-neon.mjs verify-db
+   ```
+
+7. Move traffic back to the last healthy Supabase application revision and revert Cloud Build trigger substitutions to Supabase.
+8. Keep both final migration backup sets until the rollback is accepted.
+
+## Cost posture
+
+Verify current Neon pricing before approval; the public beta and plan terms can change. At the time this runbook was written, Neon's documentation states that Launch has **no minimum monthly fee**, compute is $0.106/CU-hour, Postgres storage is $0.35/GB-month, object storage is $0.023/GB-month, public network transfer includes 500 GB/project/month then $0.09/GB, and instant restore history can cost $0.20/GB-month depending on retention. Free includes 100 CU-hours, 1 GB Postgres storage, 5 GB egress and 5 GB object storage per project, but account/project eligibility and branch limits must be checked in the actual Neon organization.
+
+For a small family library with 0.25 CU scale-to-zero, occasional practice usage, under 1 GB Postgres data and under 5 GB objects, the intended Neon cost is normally near zero to a few dollars per month on usage-based billing, with no fixed subscription. Compute cost dominates if the database stays awake: one always-active 0.25 CU compute is about 180 CU-hours/month, or about $19/month at the documented Launch rate before storage, so scale-to-zero must remain enabled. Cloud Run costs are unchanged.
+
+## Post-cutover Supabase cleanup
+
+Do not pause the Supabase project during validation. After the Neon production deployment has been fully verified and Chad explicitly accepts it, pause — do not delete — the old Supabase project. Pausing preserves the rollback artifact while releasing the Supabase Free project slot. Keep the final database dumps and storage manifests outside the repository for the agreed retention period.

@@ -144,7 +144,8 @@ delete the `data/` folder yourself.
 The Docker Compose default is `STORAGE_PROVIDER=local`, which uses `./data/attachments`. That
 local backend remains the portable self-hosting path. The optional Supabase object-storage backend
 is intended for the managed Cloud Run deployment and is documented in
-[docs/SUPABASE.md](docs/SUPABASE.md); it is not required for self-hosting.
+[docs/SUPABASE.md](docs/SUPABASE.md); Neon Object Storage is documented in
+[docs/NEON_MIGRATION.md](docs/NEON_MIGRATION.md). Neither managed backend is required for self-hosting.
 
 Note: Postgres runs as the `PUID`/`PGID` set in `.env` (defaults to `999:999`, the built-in
 `postgres` user), and `./data/postgres` needs to be owned by that same UID/GID on the host —
