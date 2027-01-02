@@ -206,8 +206,8 @@ restore() {
       --no-privileges \
       --file "$sql_dir/restore.sql" \
       "$dump"
-    sed -i '/^SET transaction_timeout = 0;$/d' "$sql_dir/restore.sql"
-    if in_pg_env "$TARGET_DATABASE_URL" psql -v ON_ERROR_STOP=1 -f "$sql_dir/restore.sql"; then
+    sed '/^SET transaction_timeout = 0;$/d' "$sql_dir/restore.sql" > "$sql_dir/restore.filtered.sql"
+    if in_pg_env "$TARGET_DATABASE_URL" psql -v ON_ERROR_STOP=1 -f "$sql_dir/restore.filtered.sql"; then
       rm -rf "$sql_dir"
     else
       status=$?
