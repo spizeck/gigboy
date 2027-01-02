@@ -286,11 +286,15 @@ async function copyObjects() {
     const headMetadata = Object.fromEntries(Object.entries(head?.Metadata ?? {}).map(([key, value]) => [key.toLowerCase(), value]));
     const metadataAlreadyCopied = Object.entries(desired.Metadata ?? {})
       .every(([key, value]) => headMetadata[key.toLowerCase()] === value);
-    const alreadyCopied = head
+    let alreadyCopied = head
       && head.ContentLength === body.length
       && (head.ContentType ?? 'application/octet-stream') === desired.ContentType
       && metadataAlreadyCopied
       && prior?.sha256 === hash;
+    if (alreadyCopied) {
+      const copiedObject = await downloadNeonObject(client, target.bucket, object.key);
+      alreadyCopied = sha256(copiedObject.body) === hash;
+    }
     if (!alreadyCopied) {
       await client.send(new PutObjectCommand({
         Bucket: target.bucket,
@@ -491,7 +495,12 @@ async function copyReverseObjects() {
     const existingSize = typeof existing?.size === 'number' ? existing.size : existing?.metadata?.size;
     const existingType = existing?.content_type ?? existing?.metadata?.mimetype;
     const prior = manifest.objects[key];
-    if (existingSize === object.body.length && existingType === object.contentType && prior?.sha256 === hash) {
+    let alreadyCopied = existingSize === object.body.length && existingType === object.contentType && prior?.sha256 === hash;
+    if (alreadyCopied) {
+      const existingBody = await downloadSupabaseObject(supabase, key);
+      alreadyCopied = sha256(existingBody) === hash;
+    }
+    if (alreadyCopied) {
       skipped += 1;
     } else {
       await uploadSupabaseObject(supabase, key, object.body, object.contentType, rollbackUserMetadata(object.metadata));
