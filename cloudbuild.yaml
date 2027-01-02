@@ -32,6 +32,10 @@ steps:
       - _NEON_STORAGE_REGION=${_NEON_STORAGE_REGION}
       - _NEON_STORAGE_BUCKET=${_NEON_STORAGE_BUCKET}
       - _REVISION_TAG=${_REVISION_TAG}
+      - _NEON_DATABASE_SECRET=${_NEON_DATABASE_SECRET}
+      - _NEON_DATABASE_DIRECT_SECRET=${_NEON_DATABASE_DIRECT_SECRET}
+      - _NEON_STORAGE_ACCESS_KEY_SECRET=${_NEON_STORAGE_ACCESS_KEY_SECRET}
+      - _NEON_STORAGE_SECRET_KEY_SECRET=${_NEON_STORAGE_SECRET_KEY_SECRET}
 
   # A manual rollback can pin traffic to a named revision; without this, Cloud Run preserves
   # that routing pattern on later deployments. Send production traffic back to the new latest revision,
@@ -60,6 +64,10 @@ substitutions:
   _NEON_STORAGE_REGION: us-east-1
   _NEON_STORAGE_BUCKET: gigboy-attachments
   _REVISION_TAG: ''
+  _NEON_DATABASE_SECRET: gigboy-neon-database-url
+  _NEON_DATABASE_DIRECT_SECRET: gigboy-neon-database-direct-url
+  _NEON_STORAGE_ACCESS_KEY_SECRET: gigboy-neon-storage-access-key-id
+  _NEON_STORAGE_SECRET_KEY_SECRET: gigboy-neon-storage-secret-access-key
 
 options:
   logging: CLOUD_LOGGING_ONLY

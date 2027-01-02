@@ -41,9 +41,11 @@ case "$database_backend" in
     remove_secrets+=("DATABASE_MIGRATION_URL")
     ;;
   neon)
+    neon_database_secret="${_NEON_DATABASE_SECRET:-gigboy-neon-database-url}"
+    neon_database_direct_secret="${_NEON_DATABASE_DIRECT_SECRET:-gigboy-neon-database-direct-url}"
     secret_pairs+=(
-      "DATABASE_URL=gigboy-neon-database-url:latest"
-      "DATABASE_MIGRATION_URL=gigboy-neon-database-direct-url:latest"
+      "DATABASE_URL=${neon_database_secret}:latest"
+      "DATABASE_MIGRATION_URL=${neon_database_direct_secret}:latest"
     )
     ;;
   *)
@@ -73,9 +75,11 @@ case "$storage_provider" in
       "NEON_STORAGE_REGION=${_NEON_STORAGE_REGION}"
       "NEON_STORAGE_BUCKET=${_NEON_STORAGE_BUCKET}"
     )
+    neon_storage_access_key_secret="${_NEON_STORAGE_ACCESS_KEY_SECRET:-gigboy-neon-storage-access-key-id}"
+    neon_storage_secret_key_secret="${_NEON_STORAGE_SECRET_KEY_SECRET:-gigboy-neon-storage-secret-access-key}"
     secret_pairs+=(
-      "NEON_STORAGE_ACCESS_KEY_ID=gigboy-neon-storage-access-key-id:latest"
-      "NEON_STORAGE_SECRET_ACCESS_KEY=gigboy-neon-storage-secret-access-key:latest"
+      "NEON_STORAGE_ACCESS_KEY_ID=${neon_storage_access_key_secret}:latest"
+      "NEON_STORAGE_SECRET_ACCESS_KEY=${neon_storage_secret_key_secret}:latest"
     )
     remove_env_vars+=("SUPABASE_URL" "SUPABASE_STORAGE_BUCKET")
     remove_secrets+=("SUPABASE_SERVICE_ROLE_KEY")
