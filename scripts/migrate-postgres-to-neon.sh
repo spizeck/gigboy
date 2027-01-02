@@ -64,6 +64,15 @@ pg_client_major() {
 
 pg_client_mode() {
   local major
+  if [[ -n "${PG_CLIENT_IMAGE:-}" ]]; then
+    if command -v docker >/dev/null 2>&1; then
+      echo docker
+    else
+      echo "PG_CLIENT_IMAGE requires Docker. Install Docker or unset PG_CLIENT_IMAGE to use local PostgreSQL tools." >&2
+      exit 1
+    fi
+    return
+  fi
   major=$(pg_client_major)
   if [[ -n "$major" && "$major" -ge 16 ]]; then
     echo local
@@ -78,13 +87,35 @@ pg_client_mode() {
 PG_CLIENT_MODE=$(pg_client_mode)
 PG_CLIENT_IMAGE=${PG_CLIENT_IMAGE:-postgres:16-alpine}
 
+append_docker_mount() {
+  local input=$1 target existing
+  if [[ -d "$input" ]]; then
+    target=$input
+  else
+    target=$(dirname "$input")
+  fi
+  # Bind-mounting / over the container root is impossible and unnecessary for normal use.
+  [[ "$target" == /* && "$target" != / ]] || return 0
+  for existing in "${docker_mount_paths[@]}"; do
+    [[ "$existing" == "$target" ]] && return 0
+  done
+  docker_mount_paths+=("$target")
+  docker_mounts+=(-v "$target:$target")
+}
+
 pg_tool() {
   if [[ "$PG_CLIENT_MODE" == local ]]; then
     "$@"
   else
+    local docker_mount_paths=() docker_mounts=() arg
+    append_docker_mount /tmp
+    append_docker_mount "$PWD"
+    for arg in "$@"; do
+      [[ "$arg" == /* ]] && append_docker_mount "$arg"
+    done
     docker run --rm --network host --entrypoint '' --user "$(id -u):$(id -g)" \
       -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE -e PGSSLMODE \
-      -v /home:/home -v /tmp:/tmp \
+      "${docker_mounts[@]}" \
       -w "$PWD" "$PG_CLIENT_IMAGE" "$@"
   fi
 }
