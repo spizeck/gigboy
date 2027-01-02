@@ -479,6 +479,9 @@ async function copyReverseObjects() {
   manifest.supabaseBucket = supabase.bucket;
   manifest.objects ??= {};
   const keys = await listNeonObjects(client, neon.bucket);
+  manifest.neonKeys = keys;
+  manifest.updatedAt = new Date().toISOString();
+  writeJson(file, manifest);
   let copied = 0;
   let skipped = 0;
   for (const key of keys) {
@@ -512,8 +515,15 @@ async function verifyReverseObjects() {
   const manifest = readJson(file);
   if (!manifest) throw new Error(`Missing ${file}; run copy-reverse first`);
   const errors = [];
+  const expectedKeys = Array.isArray(manifest.neonKeys) ? manifest.neonKeys : null;
+  if (!expectedKeys) errors.push('Rollback manifest does not record the Neon object list; rerun copy-reverse before verifying.');
   let verifiedBytes = 0;
-  for (const [key, expected] of Object.entries(manifest.objects ?? {})) {
+  for (const key of expectedKeys ?? []) {
+    const expected = manifest.objects?.[key];
+    if (!expected) {
+      errors.push(`Rollback copy incomplete: ${key} was present in Neon but has no copied-object manifest entry`);
+      continue;
+    }
     try {
       const body = await downloadSupabaseObject(supabase, key);
       const hash = sha256(body);
@@ -528,7 +538,7 @@ async function verifyReverseObjects() {
     for (const error of errors.slice(0, 20)) console.error(`- ${error}`);
     process.exit(1);
   }
-  console.log(`Rollback storage verification passed: ${Object.keys(manifest.objects ?? {}).length} objects, ${verifiedBytes} bytes.`);
+  console.log(`Rollback storage verification passed: ${(expectedKeys ?? []).length} objects, ${verifiedBytes} bytes.`);
 }
 
 async function verifyObjects() {
