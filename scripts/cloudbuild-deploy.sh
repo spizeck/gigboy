@@ -16,6 +16,7 @@ set -euo pipefail
 storage_provider="${_STORAGE_PROVIDER:-supabase}"
 database_backend="${_DATABASE_BACKEND:-supabase}"
 image="${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_ARTIFACT_REPOSITORY}/${_SERVICE_NAME}:${BUILD_ID}"
+revision_suffix=$(printf '%s' "$BUILD_ID" | tr '[:upper:]' '[:lower:]' | cut -c1-12)
 
 env_pairs=(
   "STORAGE_PROVIDER=${storage_provider}"
@@ -101,6 +102,7 @@ deploy_args=(
   --region "$_REGION"
   --platform managed
   --port 6168
+  --revision-suffix "$revision_suffix"
   --service-account "${_RUNTIME_SERVICE_ACCOUNT}@${PROJECT_ID}.iam.gserviceaccount.com"
   --no-invoker-iam-check
   --memory 512Mi

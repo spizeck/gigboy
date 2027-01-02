@@ -45,6 +45,7 @@ steps:
     args:
       - scripts/cloudbuild-update-traffic.sh
     env:
+      - BUILD_ID=$BUILD_ID
       - _REGION=${_REGION}
       - _SERVICE_NAME=${_SERVICE_NAME}
       - _REVISION_TAG=${_REVISION_TAG}
