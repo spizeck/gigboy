@@ -14,7 +14,7 @@ const adapters = {
 type StorageProvider = keyof typeof adapters;
 
 function isStorageProvider(value: string): value is StorageProvider {
-  return value in adapters;
+  return Object.hasOwn(adapters, value);
 }
 
 /** Validates the storage backend selected by STORAGE_PROVIDER at process startup. */
