@@ -115,5 +115,8 @@ fi
 if ((${#remove_secrets[@]})); then
   deploy_args+=(--remove-secrets "$(join_by_comma "${remove_secrets[@]}")")
 fi
+if [[ -n "${_REVISION_TAG:-}" ]]; then
+  deploy_args+=(--tag "$_REVISION_TAG" --no-traffic)
+fi
 
 gcloud "${deploy_args[@]}"
