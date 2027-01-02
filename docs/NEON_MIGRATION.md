@@ -156,9 +156,25 @@ Schedule a short maintenance window. The application has no maintenance-mode fea
 PREVIOUS_REVISION=$(gcloud run services describe gigboy \
   --project <family-project> \
   --region us-east1 \
-  --format='value(status.traffic[0].revisionName)')
+  --format=json | python3 -c '
+import json
+import sys
+
+service = json.load(sys.stdin)
+traffic = service.get("status", {}).get("traffic", [])
+active = [target for target in traffic if target.get("percent", 0) > 0]
+if len(active) != 1:
+    raise SystemExit(f"Expected exactly one revision receiving production traffic, got {len(active)}")
+target = active[0]
+revision = target.get("revisionName")
+if not revision:
+    raise SystemExit("Could not resolve the production traffic revision")
+print(revision)
+')
 echo "$PREVIOUS_REVISION"
 ```
+
+The percentage check ignores zero-traffic validation tags. If split traffic or an unresolved target is reported, stop and restore a single production traffic target before starting the migration.
 
 Then create a placeholder revision and explicitly move all traffic to its tag. The explicit traffic update is required because tagged/no-traffic validation deployments and manual rollbacks can leave traffic pinned to an older application revision. The placeholder image listens on port 8080, so set that port rather than inheriting Gigboy's port 6168:
 
@@ -212,6 +228,8 @@ _NEON_STORAGE_BUCKET=gigboy-attachments
 
 (Use the AWS-style region exactly, normally `us-east-1`; do not paste the GCP region `us-east1`.) Keep the existing non-provider substitutions unchanged. Trigger the approved production build/deploy, or run the owner-approved manual deployment:
 
+Use a fresh shell, or explicitly clear the validation-only values so an acceptance-testing shell cannot silently reuse them:
+
 ```bash
 export GCP_PROJECT_ID=<family-project>
 export GCP_REGION=us-east1
@@ -222,6 +240,11 @@ export STORAGE_PROVIDER=neon
 export NEON_STORAGE_ENDPOINT='<production-main-storage-endpoint>'
 export NEON_STORAGE_REGION=us-east-1
 export NEON_STORAGE_BUCKET=gigboy-attachments
+export REVISION_TAG=
+export NEON_DATABASE_SECRET=gigboy-neon-database-url
+export NEON_DATABASE_DIRECT_SECRET=gigboy-neon-database-direct-url
+export NEON_STORAGE_ACCESS_KEY_SECRET=gigboy-neon-storage-access-key-id
+export NEON_STORAGE_SECRET_KEY_SECRET=gigboy-neon-storage-secret-access-key
 ./scripts/deploy-cloud-run.sh
 ```
 
