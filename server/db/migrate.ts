@@ -4,9 +4,11 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
 
-const connectionString = process.env.DATABASE_URL;
+// Neon recommends a direct (non-pooled) connection for migrations: the advisory lock below is
+// session-scoped, while Neon/Supabase transaction poolers may move later statements to another session.
+const connectionString = process.env.DATABASE_MIGRATION_URL || process.env.DATABASE_URL;
 if (!connectionString) {
-  throw new Error('DATABASE_URL environment variable is required.');
+  throw new Error('DATABASE_MIGRATION_URL or DATABASE_URL environment variable is required.');
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

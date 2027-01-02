@@ -1,6 +1,7 @@
 /**
- * Backend-agnostic file storage interface for song attachments. Local filesystem and
- * Supabase Storage implementations are selected through `server/storage/index.ts`.
+ * Backend-agnostic file storage interface for song attachments. Local filesystem,
+ * Supabase Storage and Neon Object Storage implementations are selected through
+ * `server/storage/index.ts`.
  */
 export interface StorageAdapter {
   save(key: string, data: Buffer, contentType: string): Promise<void>;

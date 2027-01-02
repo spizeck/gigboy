@@ -1,5 +1,7 @@
 # Supabase setup for Gigboy
 
+This is the current production backend and the rollback backend for the Neon migration. For the approved migration away from Supabase, use [NEON_MIGRATION.md](NEON_MIGRATION.md); do not pause or delete this project until Neon production has been accepted.
+
 Gigboy uses Supabase only for managed PostgreSQL and private object storage. Authentication, band permissions and file authorization remain in Gigboy's Express server. Do not expose Supabase service credentials to browsers.
 
 Use a dedicated Supabase project for Gigboy. Do not share it with business applications.

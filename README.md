@@ -261,11 +261,11 @@ This fork also carries a small managed-cloud deployment path that preserves the 
 self-hosting portability:
 
 - [docs/CLOUD_RUN.md](docs/CLOUD_RUN.md) — Google Cloud Run, Cloud Build, secrets, rollback and costs
-- [docs/SUPABASE.md](docs/SUPABASE.md) — external PostgreSQL, private Supabase Storage and backups
+- [docs/SUPABASE.md](docs/SUPABASE.md) — current external PostgreSQL, private Supabase Storage and backups
+- [docs/NEON_MIGRATION.md](docs/NEON_MIGRATION.md) — approval-gated Neon PostgreSQL/Object Storage migration, validation and rollback
 - [docs/UPSTREAM.md](docs/UPSTREAM.md) — reviewing and merging future upstream releases
 
-The default remains `STORAGE_PROVIDER=local` with Docker Compose. Supabase Storage is optional and
-server-side only.
+The default remains `STORAGE_PROVIDER=local` with Docker Compose. Supabase and Neon Object Storage are optional managed backends and use server-side credentials only.
 
 ## Project structure
 

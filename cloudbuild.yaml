@@ -12,54 +12,63 @@ steps:
       - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE_NAME}:$BUILD_ID
 
   - name: gcr.io/cloud-builders/gcloud
+    entrypoint: bash
     args:
-      - run
-      - deploy
-      - ${_SERVICE_NAME}
-      - --image
-      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE_NAME}:$BUILD_ID
-      - --region
-      - ${_REGION}
-      - --platform
-      - managed
-      - --port
-      - '6168'
-      - --service-account
-      - ${_RUNTIME_SERVICE_ACCOUNT}@$PROJECT_ID.iam.gserviceaccount.com
-      - --no-invoker-iam-check
-      - --memory
-      - 512Mi
-      - --cpu
-      - '1'
-      - --concurrency
-      - '20'
-      - --timeout
-      - '3600'
-      - --min-instances
-      - '0'
-      - --max-instances
-      - '1'
-      - --labels
-      - app=gigboy,environment=family
-      - --update-env-vars
-      - STORAGE_PROVIDER=supabase,SUPABASE_URL=${_SUPABASE_URL},SUPABASE_STORAGE_BUCKET=${_SUPABASE_STORAGE_BUCKET},COOKIE_SECURE=true,TRUST_PROXY=1,PUBLIC_ORIGIN=${_PUBLIC_ORIGIN},DATABASE_POOL_MAX=4,ADMIN_EMAIL=${_ADMIN_EMAIL}
-      - --set-secrets
-      - DATABASE_URL=gigboy-database-url:latest,SESSION_SECRET=gigboy-session-secret:latest,SUPABASE_SERVICE_ROLE_KEY=gigboy-supabase-service-role-key:latest,ADMIN_PASSWORD=gigboy-admin-password:latest
+      - scripts/cloudbuild-deploy.sh
+    env:
+      - PROJECT_ID=$PROJECT_ID
+      - BUILD_ID=$BUILD_ID
+      - _REGION=${_REGION}
+      - _SERVICE_NAME=${_SERVICE_NAME}
+      - _ARTIFACT_REPOSITORY=${_ARTIFACT_REPOSITORY}
+      - _RUNTIME_SERVICE_ACCOUNT=${_RUNTIME_SERVICE_ACCOUNT}
+      - _PUBLIC_ORIGIN=${_PUBLIC_ORIGIN}
+      - _ADMIN_EMAIL=${_ADMIN_EMAIL}
+      - _SUPABASE_URL=${_SUPABASE_URL}
+      - _SUPABASE_STORAGE_BUCKET=${_SUPABASE_STORAGE_BUCKET}
+      - _STORAGE_PROVIDER=${_STORAGE_PROVIDER}
+      - _DATABASE_BACKEND=${_DATABASE_BACKEND}
+      - _NEON_STORAGE_ENDPOINT=${_NEON_STORAGE_ENDPOINT}
+      - _NEON_STORAGE_REGION=${_NEON_STORAGE_REGION}
+      - _NEON_STORAGE_BUCKET=${_NEON_STORAGE_BUCKET}
+      - _REVISION_TAG=${_REVISION_TAG}
+      - _NEON_DATABASE_SECRET=${_NEON_DATABASE_SECRET}
+      - _NEON_DATABASE_DIRECT_SECRET=${_NEON_DATABASE_DIRECT_SECRET}
+      - _NEON_STORAGE_ACCESS_KEY_SECRET=${_NEON_STORAGE_ACCESS_KEY_SECRET}
+      - _NEON_STORAGE_SECRET_KEY_SECRET=${_NEON_STORAGE_SECRET_KEY_SECRET}
 
   # A manual rollback can pin traffic to a named revision; without this, Cloud Run preserves
-  # that routing pattern on later deployments. Send production traffic back to the new latest revision.
+  # that routing pattern on later deployments. Send production traffic back to the exact revision
+  # produced by this build, except for deliberately tagged no-traffic validation deployments.
   - name: gcr.io/cloud-builders/gcloud
+    entrypoint: bash
     args:
-      - run
-      - services
-      - update-traffic
-      - ${_SERVICE_NAME}
-      - --region
-      - ${_REGION}
-      - --to-latest
+      - scripts/cloudbuild-update-traffic.sh
+    env:
+      - BUILD_ID=$BUILD_ID
+      - _REGION=${_REGION}
+      - _SERVICE_NAME=${_SERVICE_NAME}
+      - _REVISION_TAG=${_REVISION_TAG}
 
 images:
   - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE_NAME}:$BUILD_ID
+
+# Safe defaults: merging this configuration keeps the current Supabase-backed service unchanged.
+# The approved cutover is a deliberate Cloud Build trigger substitution change documented in
+# docs/NEON_MIGRATION.md.
+substitutions:
+  _SUPABASE_URL: ''
+  _SUPABASE_STORAGE_BUCKET: gigboy-attachments
+  _STORAGE_PROVIDER: supabase
+  _DATABASE_BACKEND: supabase
+  _NEON_STORAGE_ENDPOINT: ''
+  _NEON_STORAGE_REGION: us-east-1
+  _NEON_STORAGE_BUCKET: gigboy-attachments
+  _REVISION_TAG: ''
+  _NEON_DATABASE_SECRET: gigboy-neon-database-url
+  _NEON_DATABASE_DIRECT_SECRET: gigboy-neon-database-direct-url
+  _NEON_STORAGE_ACCESS_KEY_SECRET: gigboy-neon-storage-access-key-id
+  _NEON_STORAGE_SECRET_KEY_SECRET: gigboy-neon-storage-secret-access-key
 
 options:
   logging: CLOUD_LOGGING_ONLY

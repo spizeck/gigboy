@@ -1,6 +1,6 @@
 # Cloud Run deployment for the family Gigboy fork
 
-Gigboy remains a portable Docker application. Cloud Run only runs the existing container; application code has no dependency on Google Cloud client libraries. Supabase provides PostgreSQL and private object storage.
+Gigboy remains a portable Docker application. Cloud Run only runs the existing container; application code has no dependency on Google Cloud client libraries. Supabase currently provides PostgreSQL and private object storage; the approved Neon migration path is documented in [NEON_MIGRATION.md](NEON_MIGRATION.md).
 
 ## Architecture
 
@@ -8,8 +8,8 @@ Gigboy remains a portable Docker application. Cloud Run only runs the existing c
 |---|---|
 | Application | Existing React/Vite PWA served by the existing Express server |
 | Runtime | One Cloud Run service, scale-to-zero, maximum one instance |
-| Database | Dedicated Supabase PostgreSQL project, shared pooler session mode |
-| Files | Dedicated private Supabase Storage bucket |
+| Database | Dedicated Supabase PostgreSQL project, shared pooler session mode (Neon PostgreSQL after the approved migration) |
+| Files | Dedicated private Supabase Storage bucket (private Neon Object Storage after the approved migration) |
 | Secrets | Google Cloud Secret Manager |
 | Build/deploy | GitHub-connected native Cloud Build trigger using `cloudbuild.yaml` |
 | Local/self-host | Existing Docker Compose, PostgreSQL container and local filesystem storage |
@@ -34,6 +34,8 @@ Use an isolated family GCP project. Do not reuse business application projects.
   - `gigboy-session-secret`
   - `gigboy-supabase-service-role-key`
   - `gigboy-admin-password`
+
+For the approved Neon cutover, add `gigboy-neon-database-url`, `gigboy-neon-database-direct-url`, `gigboy-neon-storage-access-key-id` and `gigboy-neon-storage-secret-access-key` without removing the Supabase secrets. The deployment configuration selects providers through Cloud Build substitutions and defaults to Supabase until cutover. Validation-scoped Neon secrets are temporary acceptance-test resources; delete them only after successful production verification and owner acceptance, while keeping the production migration secrets and rollback artifacts.
 
 The runtime service account receives `roles/secretmanager.secretAccessor` only on those exact secrets. It needs no broad project role. The build service account needs enough project-scoped permission to build images and deploy Cloud Run; `scripts/deploy-cloud-run.sh` grants the minimal commissioning roles described there.
 
@@ -87,7 +89,7 @@ Use Google Cloud's native GitHub integration rather than a custom GitHub Actions
 
 5. In GitHub branch protection, require the relevant CI checks before merge and restrict direct pushes to `main`. Only reviewed merges should trigger production deployment.
 
-The build steps are: Docker build, push to Artifact Registry, deploy a new Cloud Run revision, then move traffic to the latest revision. Migrations run inside the container before the server accepts traffic. The migration advisory lock prevents concurrent startup migrations during rolling deployment. If the container build or deployment fails, Cloud Build fails and the previous healthy Cloud Run revision continues serving.
+The build steps are: Docker build, push to Artifact Registry, deploy a new Cloud Run revision, then move production traffic to the exact revision produced by that build. Migrations run inside the container before the server accepts traffic. The migration advisory lock prevents concurrent startup migrations during rolling deployment. If the container build or deployment fails, Cloud Build fails and the previous healthy Cloud Run revision continues serving.
 
 Cloud Build does not natively serialize all trigger invocations. For this solo-family workflow, avoid merging several production changes in quick succession; if overlapping builds ever finish out of order, redeploy the latest production commit rather than adding deployment-locking infrastructure.
 
@@ -111,6 +113,10 @@ A 200 JSON response proves the container is serving. Then verify in a browser wi
 6. Reload after a revision restart and verify the records and files persist.
 7. Confirm an unauthenticated browser cannot download the attachment or recording URL.
 
+## Neon migration
+
+The provider-aware deployment path is safe to merge before cutover because `cloudbuild.yaml` defaults `_DATABASE_BACKEND` and `_STORAGE_PROVIDER` to `supabase`. The production trigger keeps the existing Supabase behavior until Chad deliberately changes those substitutions. See [NEON_MIGRATION.md](NEON_MIGRATION.md) for the verified live Neon baseline, temporary-branch workflow, provisioning, validation, backup, write-stopped final copy, rollback and post-cutover Supabase pause instructions. Neon/Vercel preview branches are deliberately not part of the deployment workflow.
+
 ## Rollback and recovery
 
 Application rollback uses native Cloud Run revisions:
@@ -123,7 +129,7 @@ gcloud run services update-traffic gigboy \
   --to-revisions <previous-revision>=100
 ```
 
-Application rollback does not roll back database migrations. Before a risky migration or upstream merge, take a database backup/export. Restore using Supabase native backup/PITR where available or the `pg_dump` approach in [SUPABASE.md](SUPABASE.md). Restore storage objects with exactly the same object keys.
+Application rollback does not roll back database migrations. Before a risky migration or upstream merge, take a database backup/export using the active provider's procedure: Supabase native backup/PITR where available plus the `pg_dump` approach in [SUPABASE.md](SUPABASE.md) before cutover, or the Neon backup/restore procedure in [NEON_MIGRATION.md](NEON_MIGRATION.md) after cutover. Restore storage objects with exactly the same object keys.
 
 ## Cost posture
 
